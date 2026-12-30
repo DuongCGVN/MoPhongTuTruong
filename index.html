@@ -1,0 +1,1925 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô phỏng Động 3D &amp; Chứng minh Công thức — Vật lý Đại cương II (PH1120)</title>
+  <style>
+    :root {
+      --bg: #070c18;
+      --panel: #10182d;
+      --panel-2: #162240;
+      --border: #263864;
+      --text: #eaf0ff;
+      --muted: #98b0df;
+      --cyan: #38bdf8;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --green: #34d399;
+      --purple: #c084fc;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 8%, rgba(192, 132, 252, 0.11), transparent 34%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .container { max-width: 1460px; margin: 0 auto; padding: 14px 18px 48px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 12px; padding: 14px 18px;
+      background: linear-gradient(135deg, rgba(22, 34, 64, 0.94), rgba(14, 22, 44, 0.94));
+      border: 1px solid var(--border); border-radius: var(--radius);
+    }
+    header h1 {
+      font-size: 1.38rem; font-weight: 700;
+      background: linear-gradient(90deg, #7dd3fc, #c4b5fd, #fde68a);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    header p { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+    .mode-switch {
+      display: flex; gap: 6px; background: #0b1224; padding: 5px;
+      border-radius: 10px; border: 1px solid var(--border);
+    }
+    .mode-btn {
+      border: none; padding: 8px 15px; border-radius: 7px; background: transparent;
+      color: var(--muted); font-weight: 600; font-size: 0.86rem; cursor: pointer; transition: 0.15s;
+    }
+    .mode-btn.active.mag { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; }
+    .mode-btn.active.elec { background: linear-gradient(135deg, #d97706, #ea580c); color: #fff; }
+    .preset-bar { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+    .preset-btn {
+      border: 1px solid var(--border); background: var(--panel); color: var(--text);
+      padding: 6px 11px; border-radius: 9px; font-size: 0.8rem; font-weight: 500;
+      cursor: pointer; transition: 0.15s;
+    }
+    .preset-btn:hover { border-color: var(--cyan); background: var(--panel-2); }
+    .preset-btn.active { border-color: var(--cyan); background: rgba(56, 189, 248, 0.22); color: #e0f2fe; font-weight: 600; }
+    .preset-btn.elec-mode.active { border-color: var(--amber); background: rgba(251, 191, 36, 0.2); color: #fef3c7; }
+    .workspace {
+      display: grid; grid-template-columns: minmax(0, 1.82fr) minmax(330px, 1fr);
+      gap: 14px; align-items: start;
+    }
+    @media (max-width: 1080px) { .workspace { grid-template-columns: 1fr; } }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .canvas-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 9px 14px; background: rgba(11, 18, 36, 0.82);
+      border-bottom: 1px solid var(--border); font-size: 0.83rem;
+    }
+    .canvas-title { font-weight: 600; }
+    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .live-badge {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem; font-weight: 700;
+      padding: 3px 8px; border-radius: 99px; background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.4); color: #6ee7b7;
+    }
+    .live-badge.paused { background: rgba(251, 191, 36, 0.14); border-color: rgba(251, 191, 36, 0.4); color: #fde68a; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .probe-readout {
+      font-family: "Cascadia Code", Consolas, monospace; font-size: 0.77rem; color: #bae6fd;
+      background: rgba(15, 23, 42, 0.92); padding: 3px 9px; border-radius: 7px; border: 1px solid #2b3c6b;
+    }
+    .canvas-wrap { position: relative; width: 100%; aspect-ratio: 16 / 10; background: #060a15; }
+    canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+    .canvas-footer {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 8px 14px; font-size: 0.78rem; color: var(--muted);
+      background: rgba(11, 18, 36, 0.82); border-top: 1px solid var(--border);
+    }
+    .legend-inline { display: flex; flex-wrap: wrap; gap: 12px; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+    .side-panel { display: flex; flex-direction: column; gap: 12px; }
+    .section-head {
+      padding: 9px 14px; font-size: 0.82rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.04em; color: #c7d6f5; background: rgba(22, 34, 64, 0.86);
+      border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .section-body { padding: 12px 14px; }
+    .control-group { margin-bottom: 9px; }
+    .control-group:last-child { margin-bottom: 0; }
+    .control-label { display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 2px; color: #dce7ff; }
+    .control-label span.val { font-family: "Cascadia Code", Consolas, monospace; color: var(--cyan); font-weight: 600; }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+    .anim-bar { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }
+    .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }
+    .toggle-item { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: #d6e2fb; cursor: pointer; user-select: none; }
+    .toggle-item input { accent-color: var(--cyan); cursor: pointer; }
+    .btn-row { display: flex; gap: 6px; margin-top: 9px; flex-wrap: wrap; }
+    .small-btn {
+      flex: 1; min-width: 78px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      padding: 6px 8px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; cursor: pointer; transition: 0.15s;
+    }
+    .small-btn:hover { background: #233563; border-color: var(--cyan); }
+    .small-btn.primary { background: rgba(56, 189, 248, 0.22); border-color: rgba(56, 189, 248, 0.58); color: #e0f2fe; }
+    .active-formula-box {
+      background: #0b1328; border: 1px solid #2b3f73; border-radius: 10px;
+      padding: 10px 12px; margin-bottom: 9px;
+    }
+    .active-formula-box:last-child { margin-bottom: 0; }
+    .f-name { font-size: 0.75rem; color: var(--muted); margin-bottom: 3px; font-weight: 600; }
+    .math {
+      font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, serif;
+      font-size: 1.04rem; color: #f8fafc; display: flex; flex-wrap: wrap;
+      align-items: center; gap: 3px; line-height: 1.55;
+    }
+    .frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 2px; font-size: 0.92em; }
+    .frac > span:first-child { border-bottom: 1px solid #cbd5e1; padding: 0 4px 1px; }
+    .frac > span:last-child { padding: 1px 4px 0; }
+    .vec { display: inline-block; position: relative; font-style: italic; font-weight: 600; }
+    .vec::before { content: "→"; position: absolute; top: -0.62em; left: 50%; transform: translateX(-50%); font-size: 0.62em; font-style: normal; color: var(--cyan); }
+    .calc-value {
+      margin-top: 5px; font-family: "Cascadia Code", Consolas, monospace; font-size: 0.76rem;
+      color: var(--green); background: rgba(52, 211, 153, 0.09); padding: 4px 8px;
+      border-radius: 6px; border: 1px solid rgba(52, 211, 153, 0.25);
+    }
+    .formula-desc { margin-top: 4px; font-size: 0.75rem; color: var(--muted); }
+    .proof-toggle {
+      margin-top: 6px; border: 1px solid #354c88; background: #142042; color: #93c5fd;
+      padding: 4px 9px; border-radius: 6px; font-size: 0.74rem; font-weight: 600; cursor: pointer;
+    }
+    .proof-toggle:hover { border-color: var(--cyan); color: #e0f2fe; }
+    .proof-box {
+      margin-top: 7px; padding: 8px 10px; border-radius: 8px;
+      background: #080f22; border-left: 3px solid var(--purple);
+      font-size: 0.8rem; color: #dbe7ff; line-height: 1.6;
+    }
+    .proof-box .step { margin-bottom: 4px; }
+    .proof-box .step:last-child { margin-bottom: 0; }
+    .proof-note {
+      margin-top: 5px; padding: 4px 7px; border-radius: 5px; font-size: 0.74rem;
+      background: rgba(251, 191, 36, 0.12); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.3);
+    }
+    .library { margin-top: 20px; }
+    .lib-controls {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--border);
+      background: rgba(11, 18, 36, 0.65);
+    }
+    .lib-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .lib-tab {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+      padding: 6px 11px; border-radius: 8px; font-size: 0.79rem; font-weight: 600; cursor: pointer;
+    }
+    .lib-tab.active { color: #fff; border-color: var(--cyan); background: rgba(56, 189, 248, 0.22); }
+    .lib-actions { display: flex; gap: 6px; }
+    .formula-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      gap: 12px; padding: 14px;
+    }
+    @media (max-width: 600px) { .formula-grid { grid-template-columns: 1fr; } }
+    .f-card {
+      background: #0b1328; border: 1px solid var(--border); border-radius: 11px;
+      padding: 12px 14px; display: flex; flex-direction: column; gap: 5px;
+    }
+    .f-card:hover { border-color: #4f6cb8; }
+    .f-card-tag { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+    .tag-c1, .tag-c2, .tag-c3 { color: var(--amber); }
+    .tag-c4, .tag-c5 { color: var(--cyan); }
+    .tag-c6, .tag-c7 { color: var(--purple); }
+    .f-card h3 { font-size: 0.91rem; font-weight: 600; color: #f1f5f9; }
+    .f-card .units { font-size: 0.75rem; color: var(--muted); padding-top: 4px; border-top: 1px dashed #24335b; }
+    .constants-bar {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px; padding: 0 14px 14px;
+    }
+    .const-item { background: #0f1832; border: 1px solid #26355e; border-radius: 9px; padding: 8px 11px; font-size: 0.79rem; }
+    .const-item strong { color: #fde68a; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Mô phỏng Động 3D &amp; Chứng minh Công thức — Vật lý Đại cương II (PH1120)</h1>
+        <p>Đầy đủ 7 chương PH1120 (ĐHBKHN): mô phỏng đường sức 3D động + công thức động + chứng minh từng bước cho mọi công thức</p>
+      </div>
+      <div class="mode-switch">
+        <button class="mode-btn mag active" data-category="mag">🧲 Từ trường &amp; Sóng (Ch.IV–VII)</button>
+        <button class="mode-btn elec" data-category="elec">⚡ Tĩnh điện &amp; Tụ (Ch.I–III)</button>
+      </div>
+    </header>
+
+    <div class="preset-bar" id="presetBar"></div>
+
+    <div class="workspace">
+      <div class="card">
+        <div class="canvas-header">
+          <span class="canvas-title" id="canvasTitle"></span>
+          <div class="header-right">
+            <span class="live-badge" id="liveBadge"><span class="live-dot"></span>ANIMATION</span>
+            <span class="probe-readout" id="probeReadout">Di chuột để đo trường</span>
+          </div>
+        </div>
+        <div class="canvas-wrap"><canvas id="fieldCanvas"></canvas></div>
+        <div class="canvas-footer">
+          <div class="legend-inline" id="legendBox"></div>
+          <span id="hintBox"></span>
+        </div>
+      </div>
+
+      <div class="side-panel">
+        <div class="card">
+          <div class="section-head">
+            <span>Thông số &amp; Animation</span>
+            <span id="badgeCategory" style="color: var(--cyan); font-size: 0.74rem;">TỪ TRƯỜNG</span>
+          </div>
+          <div class="section-body">
+            <div id="controlsContainer"></div>
+            <div class="anim-bar">
+              <div class="control-label"><span>Tốc độ animation</span><span class="val" id="valSpeed">1.0×</span></div>
+              <input type="range" id="inpSpeed" min="0.2" max="3" step="0.1" value="1.0" />
+            </div>
+            <div class="toggles">
+              <label class="toggle-item"><input type="checkbox" id="chkLines" checked /> Đường sức</label>
+              <label class="toggle-item"><input type="checkbox" id="chkWaves" checked /> Sóng chạy dọc</label>
+              <label class="toggle-item"><input type="checkbox" id="chkInset" checked /> Mặt cắt / Đồ thị</label>
+              <label class="toggle-item"><input type="checkbox" id="chkExtra" checked /> Kim la bàn / Gauss</label>
+              <label class="toggle-item" id="wrapEquip"><input type="checkbox" id="chkEquip" /> Đường đẳng thế</label>
+            </div>
+            <div class="btn-row">
+              <button class="small-btn primary" id="btnPlay">⏸ Tạm dừng</button>
+              <button class="small-btn" id="btnFlip">⇄ Đảo cực / chiều</button>
+              <button class="small-btn" id="btnReset">↺ Mặc định</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head"><span>Công thức &amp; Chứng minh đang xét</span></div>
+          <div class="section-body" id="activeFormulas"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card library">
+      <div class="section-head">
+        <span>Tổng hợp Toàn bộ Công thức PH1120 (Kèm Chứng minh từng bước)</span>
+        <span id="formulaCount" style="font-size:0.75rem;color:var(--cyan);"></span>
+      </div>
+      <div class="lib-controls">
+        <div class="lib-tabs">
+          <button class="lib-tab active" data-tab="all">Tất cả</button>
+          <button class="lib-tab" data-tab="c1">Ch.I: Tĩnh điện</button>
+          <button class="lib-tab" data-tab="c2">Ch.II: Vật dẫn – Tụ</button>
+          <button class="lib-tab" data-tab="c3">Ch.III: Điện môi</button>
+          <button class="lib-tab" data-tab="c4">Ch.IV: Từ trường</button>
+          <button class="lib-tab" data-tab="c5">Ch.V: Cảm ứng ĐT</button>
+          <button class="lib-tab" data-tab="c6">Ch.VI: Maxwell</button>
+          <button class="lib-tab" data-tab="c7">Ch.VII: Dao động ĐT</button>
+        </div>
+        <div class="lib-actions">
+          <button class="small-btn" id="btnExpandAll">📖 Mở tất cả CM</button>
+          <button class="small-btn" id="btnCollapseAll">📕 Thu gọn tất cả</button>
+        </div>
+      </div>
+      <div class="formula-grid" id="formulaGrid"></div>
+      <div class="constants-bar">
+        <div class="const-item"><strong>ε₀</strong> = 8,86 × 10⁻¹² C²/(N·m²)</div>
+        <div class="const-item"><strong>μ₀</strong> = 4π × 10⁻⁷ H/m</div>
+        <div class="const-item"><strong>k</strong> = 1/(4πε₀) ≈ 9 × 10⁹ N·m²/C²</div>
+        <div class="const-item"><strong>e</strong> = 1,6 × 10⁻¹⁹ C &nbsp;|&nbsp; <strong>mₑ</strong> = 9,1 × 10⁻³¹ kg &nbsp;|&nbsp; <strong>c</strong> ≈ 3×10⁸ m/s</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MU0 = 4 * Math.PI * 1e-7;
+    const EPS0 = 8.854187817e-12;
+    const K_COULOMB = 8.9875517923e9;
+    const E_CHARGE = 1.6e-19;
+    const M_ELECTRON = 9.1e-31;
+    const WORLD_X = 16;
+    const WORLD_Y = 10;
+
+    // ================== ALL INTERACTIVE PRESETS ==================
+    const PRESETS = [
+      // --- MAGNETIC & EM (Ch.IV - VII) ---
+      { id: "wire", cat: "mag", name: "Dây thẳng vô hạn", title: "Dây dẫn thẳng dài vô hạn (Ch.IV) — Phối cảnh 3D + mặt cắt", hint: "Quy tắc nắm bàn tay phải: ngón cái chỉ I, 4 ngón chỉ chiều B⃗", params: [
+        { key: "I", label: "Dòng điện I", unit: "A", min: -20, max: 20, step: 1, def: 8 },
+        { key: "rRef", label: "Khoảng cách r", unit: "cm", min: 1, max: 15, step: 0.5, def: 5 },
+        { key: "density", label: "Số tầng vòng", unit: "tầng", min: 2, max: 5, step: 1, def: 3 },
+      ]},
+      { id: "finite_wire", cat: "mag", name: "Dây hữu hạn (θ₁, θ₂)", title: "Dây dẫn thẳng hữu hạn (Ch.IV) — Góc nhìn θ₁, θ₂", hint: "B = μ₀μI(cosθ₁ − cosθ₂)/(4πr); khi dây dài vô hạn θ₁ = 0, θ₂ = π", params: [
+        { key: "I", label: "Dòng điện I", unit: "A", min: -20, max: 20, step: 1, def: 10 },
+        { key: "rRef", label: "Khoảng cách r", unit: "cm", min: 2, max: 12, step: 0.5, def: 5 },
+        { key: "L", label: "Chiều dài dây L", unit: "cm", min: 6, max: 22, step: 1, def: 14 },
+        { key: "shift", label: "Lệch điểm A", unit: "cm", min: -8, max: 8, step: 0.5, def: 0 },
+      ]},
+      { id: "solid_wire", cat: "mag", name: "Dây trụ đặc (r<R / r>R)", title: "Dây dẫn trụ đặc bán kính R (Ch.IV) — Đồ thị B(r)", hint: "Trong lõi (r<R): B tăng tuyến tính theo r | Ngoài dây (r>R): B giảm theo 1/r", params: [
+        { key: "I", label: "Tổng dòng điện I", unit: "A", min: -20, max: 20, step: 1, def: 12 },
+        { key: "R", label: "Bán kính dây R", unit: "cm", min: 1.5, max: 5, step: 0.2, def: 3 },
+        { key: "rRef", label: "Vị trí xét r", unit: "cm", min: 0.5, max: 12, step: 0.2, def: 2 },
+      ]},
+      { id: "solenoid", cat: "mag", name: "Ống dây Solenoid", title: "Ống dây Solenoid 3D (Ch.IV–V) — B = μ₀nI, L = μ₀μN²S/l", hint: "Trong lòng ống: từ trường đều song song (S → N)", params: [
+        { key: "I", label: "Dòng điện I", unit: "A", min: -15, max: 15, step: 0.5, def: 5 },
+        { key: "nTurns", label: "Mật độ vòng n", unit: "vòng/m", min: 100, max: 2000, step: 50, def: 800 },
+        { key: "coils", label: "Số vòng vẽ", unit: "vòng", min: 6, max: 14, step: 1, def: 10 },
+      ]},
+      { id: "loop", cat: "mag", name: "Vòng dây tròn", title: "Vòng dây tròn 3D (Ch.IV) — Tâm & Trục h", hint: "B₀ = μ₀μI/(2R); trên trục cách tâm h: B(h) = μ₀μIR²/[2(R²+h²)^(3/2)]", params: [
+        { key: "I", label: "Dòng điện I", unit: "A", min: -15, max: 15, step: 0.5, def: 6 },
+        { key: "R", label: "Bán kính R", unit: "cm", min: 3, max: 12, step: 0.5, def: 6 },
+        { key: "hAxis", label: "Điểm trên trục h", unit: "cm", min: 0, max: 14, step: 0.5, def: 4 },
+      ]},
+      { id: "two_wires", cat: "mag", name: "2 dây song song", title: "Hai dây song song 3D (Ch.IV) — Hút / Đẩy", hint: "Cùng chiều hút nhau, ngược chiều đẩy nhau", params: [
+        { key: "I1", label: "Dòng I₁", unit: "A", min: -15, max: 15, step: 1, def: 8 },
+        { key: "I2", label: "Dòng I₂", unit: "A", min: -15, max: 15, step: 1, def: 8 },
+        { key: "d", label: "Khoảng cách d", unit: "cm", min: 6, max: 20, step: 1, def: 12 },
+      ]},
+      { id: "bar_magnet", cat: "mag", name: "Nam châm thẳng", title: "Nam châm thẳng 3D — Sóng đường sức & Kim la bàn", hint: "Bên ngoài: N → S; bên trong nam châm: S → N", params: [
+        { key: "strength", label: "Momen từ M", unit: "A·m²", min: 0.5, max: 5, step: 0.1, def: 2.2 },
+        { key: "length", label: "Chiều dài L", unit: "cm", min: 8, max: 22, step: 1, def: 15 },
+        { key: "density", label: "Mật độ đường", unit: "đường", min: 8, max: 20, step: 2, def: 14 },
+      ]},
+      { id: "lorentz_helix", cat: "mag", name: "Xoắn ốc Lorentz", title: "Hạt mang điện bay vào B⃗ đều (Ch.IV) — Tròn / Xoắn ốc", hint: "α = 90°: tròn đều R = mv/(qB) | α ≠ 90°: xoắn ốc bước h = 2πmv·cosα/(qB)", params: [
+        { key: "B", label: "Từ trường B", unit: "mT", min: 1, max: 20, step: 0.5, def: 6 },
+        { key: "alpha", label: "Góc bay α", unit: "°", min: 20, max: 90, step: 5, def: 60 },
+        { key: "v", label: "Vận tốc v", unit: "×10⁶ m/s", min: 1, max: 10, step: 0.5, def: 4 },
+      ]},
+      { id: "wire_frame_flux", cat: "mag", name: "Khung dây gần dây I₁", title: "Từ thông do dây I₁ gửi qua khung a×b (Ch.IV)", hint: "Φ = (μ₀μI₁b/2π)·ln((r+a)/r) — mật độ B giảm theo 1/x từ trái sang phải", params: [
+        { key: "I1", label: "Dòng điện I₁", unit: "A", min: 1, max: 30, step: 1, def: 12 },
+        { key: "rDist", label: "Khoảng cách r", unit: "cm", min: 2, max: 10, step: 0.5, def: 4 },
+        { key: "aWidth", label: "Chiều rộng khung a", unit: "cm", min: 3, max: 12, step: 0.5, def: 6 },
+        { key: "bLen", label: "Chiều dài khung b", unit: "cm", min: 5, max: 25, step: 1, def: 12 },
+      ]},
+      { id: "rotating_coil", cat: "mag", name: "Khung quay (BSω)", title: "Ống/khung dây quay trong từ trường đều (Ch.V)", hint: "Φ = BS·cos(ωt) và E_c = BSω·sin(ωt) lệch pha π/2", params: [
+        { key: "B", label: "Từ trường B", unit: "mT", min: 10, max: 500, step: 10, def: 120 },
+        { key: "S", label: "Diện tích S", unit: "cm²", min: 20, max: 400, step: 10, def: 100 },
+        { key: "omega", label: "Tốc độ góc ω", unit: "rad/s", min: 0.5, max: 8, step: 0.5, def: 2.5 },
+      ]},
+      { id: "moving_rod", cat: "mag", name: "Thanh trượt (Blv)", title: "Thanh dẫn chuyển động vuông góc B⃗ (Ch.V) — E_c = Blv", hint: "Thanh cắt đường sức sinh suất điện động E_c = Blv và dòng cảm ứng", params: [
+        { key: "B", label: "Từ trường B", unit: "mT", min: 10, max: 500, step: 10, def: 200 },
+        { key: "lLen", label: "Chiều dài thanh l", unit: "cm", min: 5, max: 50, step: 1, def: 20 },
+        { key: "v", label: "Tốc độ v", unit: "m/s", min: 0.5, max: 10, step: 0.5, def: 3 },
+      ]},
+      { id: "lc_oscillation", cat: "mag", name: "Mạch dao động LC/RLC", title: "Dao động điện từ LC / tắt dần RLC (Ch.VII)", hint: "Năng lượng luân chuyển giữa điện trường tụ C (vàng) và từ trường cuộn L (xanh)", params: [
+        { key: "L", label: "Độ tự cảm L", unit: "mH", min: 1, max: 50, step: 1, def: 10 },
+        { key: "C", label: "Điện dung C", unit: "μF", min: 1, max: 50, step: 1, def: 10 },
+        { key: "R", label: "Điện trở R (0 = LC)", unit: "Ω", min: 0, max: 20, step: 0.5, def: 2 },
+      ]},
+
+      // --- ELECTROSTATICS & CAPACITORS (Ch.I - III) ---
+      { id: "point_charge", cat: "elec", name: "Điện tích điểm", title: "Điện tích điểm / Cầu rỗng (Ch.I)", hint: "Sóng phóng ra từ (+) hoặc hội tụ vào (−)", params: [
+        { key: "q1", label: "Điện tích q", unit: "μC", min: -10, max: 10, step: 0.5, def: 5 },
+        { key: "rRef", label: "Khoảng cách r", unit: "cm", min: 2, max: 20, step: 0.5, def: 10 },
+        { key: "density", label: "Số đường sức", unit: "đường", min: 8, max: 24, step: 2, def: 16 },
+      ]},
+      { id: "charge_system", cat: "elec", name: "Hệ điện tích điểm", title: "Hệ điện tích điểm nhiều vị trí — Kéo thả trực tiếp", hint: "Kéo thả điện tích | Bấm chọn chỉnh q | Chuột phải để xóa", params: [
+        { key: "density", label: "Số đường mỗi q", unit: "đường", min: 6, max: 16, step: 2, def: 10 },
+      ]},
+      { id: "dipole", cat: "elec", name: "Lưỡng cực điện", title: "Lưỡng cực điện (+q và −q) — Đường sức & Đẳng thế", hint: "Đường sức (+) → (−), vuông góc đường đẳng thế", params: [
+        { key: "q1", label: "q₁ trái", unit: "μC", min: -10, max: 10, step: 0.5, def: 5 },
+        { key: "q2", label: "q₂ phải", unit: "μC", min: -10, max: 10, step: 0.5, def: -5 },
+        { key: "d", label: "Khoảng cách d", unit: "cm", min: 6, max: 22, step: 1, def: 12 },
+      ]},
+      { id: "same_charges", cat: "elec", name: "2 điện tích cùng dấu", title: "Hai điện tích cùng dấu — Điểm triệt tiêu E = 0", hint: "Chính giữa 2 điện tích bằng nhau cùng dấu: E = 0", params: [
+        { key: "q1", label: "q₁ trái", unit: "μC", min: -10, max: 10, step: 0.5, def: 5 },
+        { key: "q2", label: "q₂ phải", unit: "μC", min: -10, max: 10, step: 0.5, def: 5 },
+        { key: "d", label: "Khoảng cách d", unit: "cm", min: 6, max: 22, step: 1, def: 12 },
+      ]},
+      { id: "inf_plane", cat: "elec", name: "Mặt phẳng vô hạn", title: "Mặt phẳng mang điện đều vô hạn (Ch.I) — E = σ/(2ε₀ε)", hint: "Điện trường đều, vuông góc và hướng ra hai phía của mặt phẳng", params: [
+        { key: "sigma", label: "Mật độ mặt σ", unit: "μC/m²", min: -10, max: 10, step: 0.5, def: 4 },
+        { key: "eps", label: "Điện môi ε", unit: "", min: 1, max: 10, step: 0.5, def: 1 },
+      ]},
+      { id: "charged_disk", cat: "elec", name: "Đĩa tròn (có/không lỗ)", title: "Đĩa tròn tích điện trên trục h (Ch.I) — Có tùy chọn khoét lỗ r", hint: "Dùng công thức tích phân các vành khuyên tròn đồng tâm", params: [
+        { key: "sigma", label: "Mật độ mặt σ", unit: "μC/m²", min: -10, max: 10, step: 0.5, def: 5 },
+        { key: "R", label: "Bán kính ngoài R", unit: "cm", min: 3, max: 12, step: 0.5, def: 7 },
+        { key: "rHole", label: "Bán kính lỗ r (0=đặc)", unit: "cm", min: 0, max: 6, step: 0.5, def: 0 },
+        { key: "hAxis", label: "Độ cao điểm A (h)", unit: "cm", min: 1, max: 16, step: 0.5, def: 5 },
+      ]},
+      { id: "charged_ring", cat: "elec", name: "Vòng dây tích điện", title: "Vòng dây tròn tích điện trên trục h (Ch.I)", hint: "Thành phần ngang tự triệt tiêu do đối xứng, chỉ còn thành phần dọc trục", params: [
+        { key: "q1", label: "Điện tích q", unit: "μC", min: -10, max: 10, step: 0.5, def: 6 },
+        { key: "R", label: "Bán kính R", unit: "cm", min: 2, max: 10, step: 0.5, def: 5 },
+        { key: "hAxis", label: "Độ cao h", unit: "cm", min: 0, max: 15, step: 0.5, def: 4 },
+      ]},
+      { id: "finite_rod", cat: "elec", name: "Thanh kim loại hữu hạn", title: "Điện trường trên trung trực thanh tích điện (Ch.I)", hint: "E = q / (4πε₀ε·h·R), với R = √(h² + (L/2)²)", params: [
+        { key: "q1", label: "Điện tích q", unit: "μC", min: -10, max: 10, step: 0.5, def: 5 },
+        { key: "L", label: "Chiều dài thanh L", unit: "cm", min: 4, max: 20, step: 1, def: 12 },
+        { key: "hAxis", label: "Khoảng cách h", unit: "cm", min: 2, max: 12, step: 0.5, def: 5 },
+      ]},
+      { id: "sphere", cat: "elec", name: "Khối cầu tích điện", title: "Khối cầu tích điện 3D (Ch.I–II) — Đặc / Vỏ rỗng", hint: "Đặc: tuyến tính r bên trong | Vỏ rỗng: E_trong = 0", params: [
+        { key: "Q", label: "Điện tích Q", unit: "μC", min: -10, max: 10, step: 0.5, def: 6 },
+        { key: "R", label: "Bán kính R", unit: "cm", min: 2, max: 6, step: 0.2, def: 4 },
+        { key: "rRef", label: "Mặt Gauss r", unit: "cm", min: 0.5, max: 14, step: 0.2, def: 2.5 },
+        { key: "density", label: "Số đường sức", unit: "đường", min: 8, max: 24, step: 2, def: 16 },
+      ]},
+      { id: "cylinder", cat: "elec", name: "Khối trụ tích điện", title: "Khối trụ dài tích điện 3D (Ch.I) — Đặc / Vỏ rỗng", hint: "Đường sức vuông góc mặt trụ; bên ngoài giảm 1/r", params: [
+        { key: "lam", label: "Mật độ dài λ", unit: "μC/m", min: -10, max: 10, step: 0.5, def: 4 },
+        { key: "R", label: "Bán kính R", unit: "cm", min: 1.5, max: 5, step: 0.2, def: 3 },
+        { key: "rRef", label: "Mặt Gauss r", unit: "cm", min: 0.5, max: 12, step: 0.2, def: 2 },
+      ]},
+      { id: "concentric_spheres", cat: "elec", name: "Tụ cầu (2 mặt cầu)", title: "Hai mặt cầu đồng tâm / Tụ cầu (Ch.I–II) & Electron bay", hint: "r<R₁: E=0 | R₁<r<R₂: E=kQ/r² | r>R₂: E=0 (khi ±Q)", params: [
+        { key: "U", label: "Hiệu điện thế U", unit: "V", min: 20, max: 500, step: 10, def: 200 },
+        { key: "R1", label: "Bán kính trong R₁", unit: "cm", min: 1.5, max: 4, step: 0.2, def: 2.4 },
+        { key: "R2", label: "Bán kính ngoài R₂", unit: "cm", min: 4.5, max: 7.5, step: 0.2, def: 6.0 },
+        { key: "eps", label: "Điện môi ε", unit: "", min: 1, max: 8, step: 0.5, def: 1 },
+      ]},
+      { id: "concentric_cylinders", cat: "elec", name: "Tụ trụ (2 mặt trụ)", title: "Hai mặt trụ đồng trục / Tụ trụ (Ch.I–II) & Electron bay", hint: "r<R₁: E=0 | R₁<r<R₂: E=λ/(2πε₀εr) | r>R₂: E=0 (khi ±λ)", params: [
+        { key: "U", label: "Hiệu điện thế U", unit: "V", min: 20, max: 500, step: 10, def: 200 },
+        { key: "R1", label: "Bán kính trong R₁", unit: "cm", min: 1.2, max: 3, step: 0.2, def: 1.8 },
+        { key: "R2", label: "Bán kính ngoài R₂", unit: "cm", min: 3.5, max: 6.5, step: 0.2, def: 5.0 },
+        { key: "eps", label: "Điện môi ε", unit: "", min: 1, max: 8, step: 0.5, def: 1 },
+      ]},
+      { id: "capacitor", cat: "elec", name: "Tụ điện phẳng + Điện môi", title: "Tụ điện phẳng 3D kèm tấm điện môi d' (Ch.II–III)", hint: "Chèn tấm điện môi d' làm tăng điện dung C' = ε₀εS / [εd + (1−ε)d']", params: [
+        { key: "U", label: "Hiệu điện thế U", unit: "V", min: -500, max: 500, step: 10, def: 200 },
+        { key: "d", label: "Khoảng cách d", unit: "cm", min: 4, max: 16, step: 0.5, def: 8 },
+        { key: "dDielec", label: "Bề dày điện môi d'", unit: "cm", min: 0, max: 8, step: 0.5, def: 0 },
+        { key: "eps", label: "Hằng số điện môi ε", unit: "", min: 1, max: 10, step: 0.5, def: 4 },
+      ]},
+    ];
+
+    // ================== COMPLETE PH1120 FORMULA LIBRARY + PROOFS ==================
+    const F = (a, b) => `<span class="frac"><span>${a}</span><span>${b}</span></span>`;
+    const V = (x) => `<span class="vec">${x}</span>`;
+
+    const FORMULA_LIBRARY = [
+      // CHƯƠNG I
+      {
+        cat: "c1", tag: "Ch.I · Tĩnh điện", title: "1. Lực tương tác Coulomb giữa 2 điện tích",
+        html: `<i>F</i> = ${F("|<i>q</i>₁<i>q</i>₂|", "4πε₀ε<i>r</i>²")} = ${F("<i>k</i>|<i>q</i>₁<i>q</i>₂|", "ε<i>r</i>²")}`,
+        units: "F: N | ε₀ ≈ 8,86×10⁻¹² C²/(N·m²) | k = 1/(4πε₀) ≈ 9×10⁹",
+        proof: [
+          "Từ thực nghiệm cân xoắn của Coulomb: lực tương tác tỉ lệ thuận với tích |q₁q₂| và tỉ lệ nghịch với bình phương khoảng cách r².",
+          "Trong môi trường điện môi đồng chất có hằng số điện môi ε, lực giảm ε lần so với chân không.",
+          "Đặt hệ số tỉ lệ trong hệ SI là k = 1/(4πε₀) ≈ 9×10⁹ N·m²/C² ta thu được biểu thức trên."
+        ],
+      },
+      {
+        cat: "c1", tag: "Ch.I · Tĩnh điện", title: "2. Điện trường của điện tích điểm / vỏ cầu rỗng",
+        html: `${V("E")} = ${F(V("F"), "<i>q</i>")} → <i>E</i> = ${F("|<i>Q</i>|", "4πε₀ε<i>r</i>²")} = ${F("<i>k</i>|<i>Q</i>|", "ε<i>r</i>²")}`,
+        units: "E: V/m (N/C) | Q: điện tích nguồn (C)",
+        proof: [
+          "Đặt điện tích thử q tại M cách Q đoạn r. Theo Coulomb: F = |Qq| / (4πε₀εr²).",
+          "Chia cho |q|: E = F/|q| = |Q| / (4πε₀εr²).",
+          "Với vỏ cầu rỗng bán kính R, áp dụng Gauss cho mặt cầu đồng tâm r > R: E·4πr² = Q/(ε₀ε) ⇒ E = Q/(4πε₀εr²); còn r < R: Q_trong = 0 ⇒ E = 0."
+        ],
+      },
+      {
+        cat: "c1", tag: "Ch.I · Tĩnh điện", title: "3. Dây dẫn thẳng dài vô hạn (trụ rỗng)",
+        html: `<i>E</i> = ${F("λ", "2πε₀ε<i>r</i>")} = ${F("2<i>k</i>λ", "ε<i>r</i>")}`,
+        units: "λ = Q/L: mật độ điện dài (C/m) | r: khoảng cách tới dây (m)",
+        proof: [
+          "Chọn mặt Gauss là hình trụ đồng trục bán kính r, chiều cao l.",
+          "Do đối xứng trục, E⃗ vuông góc mặt xung quanh (E = const) và song song 2 mặt đáy (thông lượng đáy = 0).",
+          "Áp dụng Gauss: Φ_E = E·(2πrl) = Q_trong/(ε₀ε) = λl/(ε₀ε) ⇒ rút gọn l được E = λ/(2πε₀εr)."
+        ],
+      },
+      {
+        cat: "c1", tag: "Ch.I · Tĩnh điện", title: "4. Mặt phẳng vô hạn mang điện đều",
+        html: `<i>E</i> = ${F("σ", "2ε₀ε")}`,
+        units: "σ = Q/S: mật độ điện mặt (C/m²)",
+        proof: [
+          "Chọn mặt Gauss là hình trụ tiết diện S xuyên vuông góc qua mặt phẳng, mỗi đầu cách mặt đoạn r.",
+          "E⃗ vuông góc với 2 mặt đáy (không đi qua mặt xung quanh): Φ_E = E·S + E·S = 2ES.",
+          "Điện tích bên trong: Q_trong = σS ⇒ 2ES = σS/(ε₀ε) ⇒ E = σ/(2ε₀ε) (không phụ thuộc r)."
+        ],
+      },
+      {
+        cat: "c1", tag: "Ch.I · Tĩnh điện", title: "5. Vòng dây tròn trên trục cách tâm h",
+        html: `<i>E</i><sub>B</sub> = ${F("<i>qh</i>", "4πε₀ε(<i>R</i>² + <i>h</i>²)<sup>3/2</sup>")}`,
+        units: "R: bán kính vòng (m) | h: khoảng cách dọc trục (m)",
+        proof: [
+          "Chia vòng dây thành vi phân dq, cách B đoạn r = √(R² + h²), tạo vi phân dE = dq/(4πε₀εr²).",
+          "Do đối xứng, thành phần vuông góc trục tự triệt tiêu; chỉ còn thành phần dọc trục dE_x = dE·cosα với cosα = h/r.",
+          "Tích phân quanh cả vòng: E_B = ∫ [h·dq / (4πε₀εr³)] = qh / [4πε₀ε(R² + h²)^(3/2)]."
+        ],
+      },
+      {
+        cat: "c1", tag: "Ch.I · Tĩnh điện", title: "6. Đĩa tròn tích điện đều trên trục cách tâm h",
+        html: `<i>E</i><sub>A</sub> = ${F("σ", "2ε₀ε")}(1 − ${F("1", "√(1 + <i>R</i>²/<i>h</i>²)")})`,
+        units: "Đĩa đặc bán kính R, σ = q/(πR²)",
+        proof: [
+          "Chia đĩa thành các vành khuyên đồng tâm bán kính x, bề rộng dx, điện tích dq = σ·2πx·dx.",
+          "Áp dụng công thức vòng dây: dE = [σ·2πx·dx·h] / [4πε₀ε(x² + h²)^(3/2)] = (σh/2ε₀ε)·[d(x²+h²)/2] / (x²+h²)^(3/2).",
+          "Tích phân từ x = 0 đến R: E = (σh/2ε₀ε)·[−1/√(x²+h²)]₀ᴿ = (σ/2ε₀ε)·(1 − h/√(R²+h²)) = (σ/2ε₀ε)·(1 − 1/√(1+R²/h²))."
+        ],
+      },
+      {
+        cat: "c1", tag: "Ch.I · Tĩnh điện", title: "7. Đĩa tròn bán kính R bị khoét lỗ bán kính r",
+        html: `<i>E</i>(<i>h</i>) = ${F("σ", "2ε₀ε")}(${F("<i>h</i>", "√(<i>h</i>² + <i>r</i>²)")} − ${F("<i>h</i>", "√(<i>h</i>² + <i>R</i>²)")})`,
+        units: "Chênh lệch giữa đĩa lớn R và đĩa nhỏ r bị khoét",
+        proof: [
+          "Dùng nguyên lý chồng chất: đĩa có lỗ = đĩa đặc bán kính R + đĩa nhỏ bán kính r mang điện trái dấu (−σ).",
+          "E(h) = E_R(h) − E_r(h) = (σ/2ε₀ε)[(1 − h/√(h²+R²)) − (1 − h/√(h²+r²))] = (σ/2ε₀ε)[h/√(h²+r²) − h/√(h²+R²)]."
+        ],
+        note: "Lưu ý PDF PH1120 trang 3 in dạng rút gọn riêng σ/[2ε₀ε√(1+r²/R²)] không chứa h — khi giải bài chuẩn cần dùng tích phân theo h ở trên!"
+      },
+      {
+        cat: "c1", tag: "Ch.I · Tĩnh điện", title: "8. Quả cầu đặc tích điện đều (trong & ngoài)",
+        html: `<i>E</i><sub>M</sub> = ${F("<i>qr</i>", "4πε₀ε<i>R</i>³")} (<i>r</i>&lt;<i>R</i>) ; <i>E</i><sub>N</sub> = ${F("<i>q</i>", "4πε₀ε<i>r</i>²")} (<i>r</i>&gt;<i>R</i>)`,
+        units: "Mật độ khối ρ = q / (4πR³/3)",
+        proof: [
+          "Chọn mặt Gauss là mặt cầu đồng tâm bán kính r: E·4πr² = Q_trong/(ε₀ε).",
+          "Với r < R: Q_trong = ρ·(4πr³/3) = q·(r³/R³) ⇒ E_M = q·(r³/R³)/(4πε₀εr²) = qr/(4πε₀εR³).",
+          "Với r > R: Q_trong = q ⇒ E_N = q/(4πε₀εr²)."
+        ],
+      },
+      {
+        cat: "c1", tag: "Ch.I · Tĩnh điện", title: "9. Ống trụ đặc dài vô hạn (trong & ngoài)",
+        html: `<i>E</i><sub>M</sub> = ${F("λ<i>r</i>", "2πε₀ε<i>R</i>²")} (<i>r</i>&lt;<i>R</i>) ; <i>E</i><sub>N</sub> = ${F("λ", "2πε₀ε<i>r</i>")} (<i>r</i>&gt;<i>R</i>)`,
+        units: "Mật độ khối ρ = λ / (πR²)",
+        proof: [
+          "Chọn mặt Gauss hình trụ đồng trục bán kính r, chiều cao l: Φ_E = E·2πrl = Q_trong/(ε₀ε).",
+          "Với r < R: Q_trong = ρ·πr²l = λl·(r²/R²) ⇒ E_M = λr/(2πε₀εR²).",
+          "Với r > R: Q_trong = λl ⇒ E_N = λ/(2πε₀εr)."
+        ],
+      },
+      {
+        cat: "c1", tag: "Ch.I · Tĩnh điện", title: "10. Hiệu điện thế 2 mặt cầu & 2 mặt trụ đồng trục",
+        html: `<i>U</i><sub>cầu</sub> = ${F("<i>Q</i>(<i>R</i>₂ − <i>R</i>₁)", "4πε₀ε<i>R</i>₁<i>R</i>₂")} ; <i>U</i><sub>trụ</sub> = ${F("λ", "2πε₀ε")}ln${F("<i>R</i>₂", "<i>R</i>₁")}`,
+        units: "U = V₁ − V₂ = ∫ E dr từ R₁ tới R₂",
+        proof: [
+          "Cầu đồng tâm: giữa R₁ và R₂ chỉ mặt trong gây ra E = Q/(4πε₀εr²). Tích phân: U = ∫[R₁→R₂] Q/(4πε₀εr²) dr = (Q/4πε₀ε)(1/R₁ − 1/R₂) = Q(R₂−R₁)/(4πε₀εR₁R₂).",
+          "Trụ đồng trục: giữa R₁ và R₂ có E = λ/(2πε₀εr). Tích phân: U = ∫[R₁→R₂] λ/(2πε₀εr) dr = (λ/2πε₀ε)·ln(R₂/R₁)."
+        ],
+        note: "Lưu ý PDF PH1120 trang 2 ghi điện thế bên trong vỏ cầu rỗng V_M = 0 là bị nhầm: đúng là E_M = 0 nên V_M = V(R) = q/(4πε₀εR) = hằng số!"
+      },
+      {
+        cat: "c1", tag: "Ch.I · Tĩnh điện", title: "11. Công của lực điện (Dây, Điện tích điểm, Vòng dây)",
+        html: `<i>A</i><sub>dây</sub> = ${F("<i>q</i>λ", "2πε₀ε")}ln${F("<i>r</i><sub>B</sub>", "<i>r</i><sub>A</sub>")} ; <i>A</i><sub>điểm</sub> = ${F("<i>qQ</i>", "4πε₀ε")}(${F("1", "<i>r</i><sub>A</sub>")} − ${F("1", "<i>r</i><sub>B</sub>")})`,
+        units: "A = q ∫[r_A → r_B] E dr",
+        proof: [
+          "Dây thẳng: A = q∫[r_A→r_B] [λ/(2πε₀εr)]dr = (qλ/2πε₀ε)·[ln r] = (qλ/2πε₀ε)·ln(r_B/r_A).",
+          "Điện tích điểm: A = q∫[r_A→r_B] [Q/(4πε₀εr²)]dr = (qQ/4πε₀ε)·[−1/r] = (qQ/4πε₀ε)(1/r_A − 1/r_B).",
+          "Trên trục vòng dây (h→∞): A = q∫[h→∞] [Qr/(4πε₀ε(R²+r²)^(3/2))]dr = qQ / [4πε₀ε√(R²+h²)]."
+        ],
+      },
+      {
+        cat: "c1", tag: "Ch.I · Tĩnh điện", title: "12. Hai quả cầu treo trong điện môi & Hạt rơi tự do",
+        html: `ρ = ${F("ερ₁", "ε − 1")} ; <i>q</i> = ${F("<i>mg</i>", "<i>E</i>")}(1 − ${F("<i>v</i>₂", "<i>v</i>₁")})`,
+        units: "ρ₁: khối lượng riêng điện môi | v₁, v₂: vận tốc rơi ổn định",
+        proof: [
+          "Con lắc treo (cùng góc lệch α): tanα = F/(P) = F/(εP′) với P′ = (1 − ρ₁/ρ)P ⇒ 1 − ρ₁/ρ = 1/ε ⇒ ρ = ερ₁/(ε−1).",
+          "Hạt rơi đều (lực cản Stokes f = kv): không điện trường mg = kv₁; có E⃗ hướng lên: mg − qE = kv₂ = mg(v₂/v₁) ⇒ q = (mg/E)(1 − v₂/v₁)."
+        ],
+      },
+      {
+        cat: "c1", tag: "Ch.I · Tĩnh điện", title: "13. Lực tại tâm nửa vòng xuyến & Thanh hữu hạn",
+        html: `<i>F</i><sub>nửa vòng</sub> = ${F("<i>qQ</i>", "2π²ε₀ε<i>R</i>²")} ; <i>E</i><sub>thanh</sub> = ${F("<i>q</i>", "4πε₀ε<i>hR</i>")}`,
+        units: "R (thanh): khoảng cách từ điểm xét đến đầu mút thanh",
+        proof: [
+          "Nửa vòng xuyến: dF = [q·(Q/π)dα] / (4πε₀εR²). Chiếu lên trục đối xứng: F = ∫[−π/2→π/2] dF·cosα = [qQ/(4π²ε₀εR²)]·2 = qQ/(2π²ε₀εR²).",
+          "Thanh dài L: E = ∫[−L/2→L/2] [(q/L)dx·h] / [4πε₀ε(h²+x²)^(3/2)]. Đặt x = h·tanθ ⇒ E = q/(4πε₀εh)·(2·(L/2)/R)/L = q/(4πε₀εhR)."
+        ],
+      },
+
+      // CHƯƠNG II
+      {
+        cat: "c2", tag: "Ch.II · Vật dẫn – Tụ", title: "1. Điện dung tụ phẳng, tụ cầu, tụ trụ",
+        html: `<i>C</i><sub>phẳng</sub>=${F("ε₀ε<i>S</i>", "<i>d</i>")} ; <i>C</i><sub>cầu</sub>=${F("4πε₀ε<i>R</i>₁<i>R</i>₂", "<i>R</i>₂−<i>R</i>₁")} ; <i>C</i><sub>trụ</sub>=${F("2πε₀ε<i>h</i>", "ln(<i>R</i>₂/<i>R</i>₁)")}`,
+        units: "C = Q/U (Farad) | Tụ cầu 1 mặt: C = 4πε₀εR",
+        proof: [
+          "Tụ phẳng: E = Q/(ε₀εS), U = Ed = Qd/(ε₀εS) ⇒ C = Q/U = ε₀εS/d.",
+          "Tụ cầu 2 mặt: U = Q(R₂−R₁)/(4πε₀εR₁R₂) ⇒ C = Q/U = 4πε₀εR₁R₂/(R₂−R₁).",
+          "Tụ trụ: U = (Q/2πε₀εh)·ln(R₂/R₁) ⇒ C = Q/U = 2πε₀εh / ln(R₂/R₁)."
+        ],
+      },
+      {
+        cat: "c2", tag: "Ch.II · Vật dẫn – Tụ", title: "2. Ghép tụ điện & Lực giữa 2 bản tụ",
+        html: `NT: ${F("1", "<i>C</i>")} = ∑${F("1", "<i>C</i><sub>i</sub>")} ; SS: <i>C</i> = ∑<i>C</i><sub>i</sub> ; <i>F</i> = ${F("<i>W</i>", "<i>d</i>")}`,
+        units: "E trong tụ phẳng: E = σ/(ε₀ε) = q/(ε₀εS)",
+        proof: [
+          "Nối tiếp: cùng điện tích Q, U = ∑U_i ⇒ Q/C = ∑Q/C_i ⇒ 1/C = ∑1/C_i.",
+          "Song song: cùng hiệu điện thế U, Q = ∑Q_i ⇒ CU = ∑C_iU ⇒ C = ∑C_i.",
+          "Lực giữa 2 bản: 1 bản chịu trường E₁ = E/2 do bản kia gây ra ⇒ F = Q·(E/2) = (Q·Ed)/(2d) = W/d."
+        ],
+      },
+      {
+        cat: "c2", tag: "Ch.II · Vật dẫn – Tụ", title: "3. Công & vận tốc electron trong tụ trụ",
+        html: `<i>A</i> = ${F("<i>eU</i> ln(<i>r</i><sub>A</sub>/<i>r</i><sub>B</sub>)", "ln(<i>R</i>₂/<i>R</i>₁)")} ; <i>v</i> = √(${F("2<i>eU</i> ln(<i>r</i><sub>A</sub>/<i>r</i><sub>B</sub>)", "<i>m</i> ln(<i>R</i>₂/<i>R</i>₁)")})`,
+        units: "e = 1,6×10⁻¹⁹ C | m = 9,1×10⁻³¹ kg | r_B > r_A",
+        proof: [
+          "dA = q_e·E·dx = −e·[λ/(2πε₀εx)]dx. Mà C = 2πε₀εl/ln(R₂/R₁) = λl/U ⇒ λ = 2πε₀εU/ln(R₂/R₁).",
+          "Thay vào tích phân: A = −∫[r_A→r_B] [eU / (x·ln(R₂/R₁))]dx = eU·ln(r_A/r_B) / ln(R₂/R₁).",
+          "Định lý động năng: |A| = ½mv² ⇒ v = √(2|A|/m)."
+        ],
+      },
+      {
+        cat: "c2", tag: "Ch.II · Vật dẫn – Tụ", title: "4. Công & vận tốc electron trong tụ cầu",
+        html: `<i>A</i> = ${F("<i>eUR</i>₁<i>R</i>₂(<i>r</i><sub>A</sub>−<i>r</i><sub>B</sub>)", "(<i>R</i>₂−<i>R</i>₁)<i>r</i><sub>A</sub><i>r</i><sub>B</sub>")} ; <i>v</i> = √(${F("2<i>A</i>", "<i>m</i>")})`,
+        units: "A → B trong khoảng R₁ < r_A < r_B < R₂",
+        proof: [
+          "dA = −e·[q/(4πε₀εx²)]dx. Từ C = 4πε₀εR₁R₂/(R₂−R₁) = q/U ⇒ q = 4πε₀εR₁R₂U/(R₂−R₁).",
+          "Tích phân: A = −∫[r_A→r_B] e·[R₁R₂U / ((R₂−R₁)x²)]dx = eUR₁R₂(r_A−r_B) / [(R₂−R₁)r_Ar_B].",
+          "Từ |A| = ½mv² suy ra v = √[2eUR₁R₂(r_A−r_B)/(m(R₂−R₁)r_Ar_B)]."
+        ],
+      },
+      {
+        cat: "c2", tag: "Ch.II · Vật dẫn – Tụ", title: "5. Năng lượng điện trường trong & ngoài quả cầu điện môi",
+        html: `<i>W</i><sub>trong</sub> = ${F("<i>Q</i>²", "40πε₀ε<i>R</i>")} ; <i>W</i><sub>ngoài</sub> = ${F("<i>Q</i>²", "8πε₀ε<i>R</i>")}`,
+        units: "Mật độ năng lượng w = ½ε₀εE² = ½ED (J/m³)",
+        proof: [
+          "Chia thành lớp cầu mỏng dV = 4πr²dr. Bên trong E = Qr/(4πε₀εR³):",
+          "W_trong = ∫[0→R] ½ε₀ε·[Q²r²/(16π²ε₀²ε²R⁶)]·4πr²dr = ∫[0→R] Q²r⁴/(8πε₀εR⁶)dr = Q²/(40πε₀εR).",
+          "Bên ngoài E = Q/(4πε₀εr²): W_ngoài = ∫[R→∞] Q²/(8πε₀εr²)dr = Q²/(8πε₀εR)."
+        ],
+      },
+      {
+        cat: "c2", tag: "Ch.II · Vật dẫn – Tụ", title: "6. Tụ cầu / tụ trụ chứa một nửa điện môi ε",
+        html: `<i>C</i> = ${F("1", "2")}<i>C</i>₀(ε + 1)`,
+        units: "C₀: điện dung khi không có điện môi (ε = 1)",
+        proof: [
+          "Coi tụ gồm 2 tụ nửa không gian mắc song song: nửa chứa không khí C₁ = ½C₀ và nửa chứa điện môi C₂ = ½εC₀.",
+          "Điện dung tương đương: C = C₁ + C₂ = ½C₀ + ½εC₀ = ½C₀(ε + 1)."
+        ],
+      },
+
+      // CHƯƠNG III
+      {
+        cat: "c3", tag: "Ch.III · Điện môi", title: "1. Điện cảm D, Phân cực P & Định lý O-G trong điện môi",
+        html: `${V("D")} = ε₀ε${V("E")} = ε₀${V("E")} + ${V("P")} ; ∮${V("D")}·<i>d</i>${V("S")} = ∑<i>q</i><sub>i</sub>`,
+        units: "P⃗ = χε₀E⃗ | ε = 1 + χ (χ: hệ số phân cực điện môi)",
+        proof: [
+          "Trong điện môi xuất hiện điện tích liên kết q′ làm giảm trường tổng: E⃗ = E⃗₀ + E⃗′.",
+          "Để loại bỏ q′ khỏi vế phải Gauss, định nghĩa D⃗ = ε₀E⃗ + P⃗; khi đó div P⃗ = −ρ′ ⇒ div D⃗ = ρ_tự do.",
+          "Theo định lý Ostrogradski–Gauss: ∮ D⃗·dS⃗ = ∫ ρ dV = ∑q_tự do bên trong."
+        ],
+      },
+      {
+        cat: "c3", tag: "Ch.III · Điện môi", title: "2. Mật độ điện tích liên kết σ′",
+        html: `σ′ = <i>P</i><sub>n</sub> = χε₀<i>E</i><sub>n</sub> = (ε − 1)ε₀<i>E</i> = (ε − 1)ε₀${F("<i>U</i>", "<i>d</i>")}`,
+        units: "P_n, E_n: hình chiếu lên pháp tuyến ngoài",
+        proof: [
+          "Tổng hợp lưỡng cực phân cực tạo lớp điện tích mặt ở ranh giới điện môi với σ′ = P⃗·n̂ = P_n.",
+          "Thay P⃗ = χε₀E⃗ và χ = ε − 1 ta có σ′ = (ε − 1)ε₀E_n. Trong tụ phẳng E = U/d ⇒ σ′ = (ε−1)ε₀U/d."
+        ],
+      },
+      {
+        cat: "c3", tag: "Ch.III · Điện môi", title: "3. Tụ phẳng chèn tấm điện môi dày d′",
+        html: `<i>C</i>′ = ${F("ε₀ε<i>S</i>", "ε<i>d</i> + (1 − ε)<i>d</i>′")} &gt; <i>C</i>`,
+        units: "d: khoảng cách 2 bản | d′: bề dày tấm điện môi",
+        proof: [
+          "Tụ tương đương 2 tụ mắc nối tiếp: phần không khí (d − d′) có E₀ = σ/ε₀ và phần điện môi d′ có E = σ/(ε₀ε).",
+          "U = E₀(d−d′) + Ed′ = (σ/ε₀)[(d−d′) + d′/ε] = [Q/(ε₀εS)]·[εd + (1−ε)d′].",
+          "Suy ra C′ = Q/U = ε₀εS / [εd + (1−ε)d′]."
+        ],
+      },
+
+      // CHƯƠNG IV
+      {
+        cat: "c4", tag: "Ch.IV · Từ trường", title: "1. Dây dẫn thẳng hữu hạn (góc θ₁, θ₂)",
+        html: `<i>B</i> = ${F("μ₀μ<i>I</i>(cosθ₁ − cosθ₂)", "4π<i>r</i>")} ; <i>H</i> = ${F("<i>B</i>", "μ₀μ")}`,
+        units: "Dây vô hạn: θ₁ = 0, θ₂ = π ⇒ B = μ₀μI/(2πr)",
+        proof: [
+          "Đoạn dl = dx tại góc θ có khoảng cách R = r/sinθ, góc (dl⃗, r̂) = θ và x = r·cotθ ⇒ dx = −r·dθ/sin²θ.",
+          "Biot–Savart: dB = (μ₀μI/4π)·[dl·sinθ/R²] = (μ₀μI/4πr)·sinθ dθ.",
+          "Tích phân θ từ θ₁ đến θ₂: B = (μ₀μI/4πr)·[−cosθ] = μ₀μI(cosθ₁ − cosθ₂)/(4πr)."
+        ],
+      },
+      {
+        cat: "c4", tag: "Ch.IV · Từ trường", title: "2. Vòng dây tròn (tại tâm & trên trục h)",
+        html: `<i>B</i>₀ = ${F("μ₀μ<i>I</i>", "2<i>R</i>")} ; <i>B</i>(<i>h</i>) = ${F("μ₀μ<i>IR</i>²", "2(<i>R</i>² + <i>h</i>²)<sup>3/2</sup>")}`,
+        units: "Nửa vòng dây: chia đôi kết quả",
+        proof: [
+          "Tại tâm: dl⃗ ⊥ r̂ nên dB = μ₀μI·dl/(4πR²). Tích phân quanh chu vi 2πR: B₀ = μ₀μI/(2R).",
+          "Trên trục cách tâm h: r = √(R²+h²), dB_x = dB·sinα với sinα = R/r. Tích phân: B(h) = μ₀μI·(2πR)·R / (4πr³) = μ₀μIR²/[2(R²+h²)^(3/2)]."
+        ],
+      },
+      {
+        cat: "c4", tag: "Ch.IV · Từ trường", title: "3. Dây dẫn đặc hình trụ bán kính R",
+        html: `<i>B</i><sub>trong</sub> = ${F("μ₀μ<i>Ir</i>", "2π<i>R</i>²")} (<i>r</i>&lt;<i>R</i>) ; <i>B</i><sub>ngoài</sub> = ${F("μ₀μ<i>I</i>", "2π<i>r</i>")} (<i>r</i>&gt;<i>R</i>)`,
+        units: "Mật độ dòng J = I/(πR²)",
+        proof: [
+          "Áp dụng định luật Ampère cho đường tròn đồng trục bán kính r: ∮ B dl = B·2πr = μ₀μI_trong.",
+          "Với r < R: I_trong = J·πr² = I·(r²/R²) ⇒ B = μ₀μIr/(2πR²).",
+          "Với r > R: I_trong = I ⇒ B = μ₀μI/(2πr)."
+        ],
+      },
+      {
+        cat: "c4", tag: "Ch.IV · Từ trường", title: "4. Lực Lorentz & Quỹ đạo xoắn ốc",
+        html: `<i>R</i> = ${F("<i>mv</i> sinα", "|<i>q</i>|<i>B</i>")} ; <i>h</i> = ${F("2π<i>mv</i> cosα", "|<i>q</i>|<i>B</i>")} ; <i>T</i> = ${F("2π<i>m</i>", "|<i>q</i>|<i>B</i>")}`,
+        units: "Nếu hạt bay thẳng không lệch: B = E/v",
+        proof: [
+          "Tách vận tốc v⃗ = v∥ (dọc B⃗, không đổi) + v⊥ = v·sinα (vuông góc B⃗).",
+          "Thành phần v⊥ chịu lực Lorentz đóng vai trò lực hướng tâm: |q|v⊥B = mv⊥²/R ⇒ R = mv·sinα/(|q|B).",
+          "Chu kỳ T = 2πR/v⊥ = 2πm/(|q|B); bước xoắn ốc h = v∥·T = (v·cosα)·2πm/(|q|B)."
+        ],
+      },
+      {
+        cat: "c4", tag: "Ch.IV · Từ trường", title: "5. Từ thông khung a×b gần dây dẫn I₁",
+        html: `Φ = ${F("μ₀μ<i>I</i>₁<i>b</i>", "2π")}ln(${F("<i>r</i> + <i>a</i>", "<i>r</i>")}) ; <i>A</i> = <i>I</i>₂ΔΦ`,
+        units: "Thanh dài a quét được đoạn b tạo diện tích tương đương a×b",
+        proof: [
+          "Chia khung thành dải mảnh chiều rộng dx, dài b, cách dây đoạn x: dS = b·dx và B(x) = μ₀μI₁/(2πx).",
+          "Tích phân từ x = r đến r + a: Φ = ∫[r→r+a] [μ₀μI₁b / (2πx)]dx = (μ₀μI₁b/2π)·ln((r+a)/r).",
+          "Khi khung có dòng I₂ dịch chuyển thay đổi từ thông ΔΦ, công lực từ A = I₂·ΔΦ."
+        ],
+      },
+      {
+        cat: "c4", tag: "Ch.IV · Từ trường", title: "6. Vòng xuyến mang dòng I trong từ trường B",
+        html: `<i>F</i> = <i>BIR</i> = ${F("<i>BIl</i>", "π")}`,
+        units: "l = πR: nửa chu vi vòng xuyến",
+        proof: [
+          "Đoạn vòng dl = Rdα chịu lực dF = BI·dl. Thành phần đối xứng triệt tiêu, tổng hợp lực hướng xuyên tâm/trục cho hình chiếu l_hiệu dụng = đường kính/bán kính R.",
+          "F = ∫ BI·R·sinα dα = 2BIR hoặc theo chiều dài hiệu dụng nửa vòng l = πR: F = BIl/π."
+        ],
+      },
+
+      // CHƯƠNG V
+      {
+        cat: "c5", tag: "Ch.V · Cảm ứng ĐT", title: "1. Suất điện động cảm ứng & tự cảm",
+        html: `<i>E</i><sub>c</sub> = −${F("<i>d</i>Φ", "<i>dt</i>")} ; <i>E</i><sub>tc</sub> = −<i>L</i>${F("<i>dI</i>", "<i>dt</i>")} ; <i>L</i> = μ₀μ${F("<i>N</i>²", "<i>l</i>")}<i>S</i>`,
+        units: "Φ = L·I | L: Henry (H)",
+        proof: [
+          "Trong ống dây dài l, N vòng: B = μ₀μNI/l ⇒ từ thông toàn phần Φ = NBS = μ₀μN²IS/l.",
+          "Theo định nghĩa hệ số tự cảm L = Φ/I ⇒ L = μ₀μN²S/l.",
+          "Từ Faraday E_c = −dΦ/dt, nếu L không đổi ⇒ E_tc = −d(LI)/dt = −L·dI/dt."
+        ],
+      },
+      {
+        cat: "c5", tag: "Ch.V · Cảm ứng ĐT", title: "2. Năng lượng & Mật độ năng lượng từ trường",
+        html: `<i>W</i> = ${F("1", "2")}<i>LI</i>² ; <i>w</i> = ${F("<i>B</i>²", "2μ₀μ")} ; <i>W</i><sub>V</sub> = ${F("1", "2")}∫<sub>V</sub><i>BH dV</i>`,
+        units: "w: J/m³ | H = B/(μ₀μ)",
+        proof: [
+          "Công nguồn thắng suất điện động tự cảm: dW = −E_tc·I dt = L I dI ⇒ W = ∫[0→I] LI dI = ½LI².",
+          "Thay L = μ₀μN²S/l và V = lS: w = W/V = ½μ₀μ(N/l)²I². Vì B = μ₀μ(N/l)I ⇒ w = B²/(2μ₀μ) = ½BH.",
+          "Với vùng không gian bất kỳ: chia thành vi phân dV (coi B ≈ const) ⇒ W = ∫ w dV = ½∫ BH dV."
+        ],
+      },
+      {
+        cat: "c5", tag: "Ch.V · Cảm ứng ĐT", title: "3. Ống dây quay đều & Thanh dẫn cắt từ trường",
+        html: `<i>E</i>(<i>t</i>) = <i>BS</i>ω sin(ω<i>t</i>) ; <i>E</i><sub>c</sub> = <i>Blv</i>`,
+        units: "E₀ = BSω | Φ₀ = BS | thanh dài l quay/tịnh tiến vận tốc v ⊥ B",
+        proof: [
+          "Ống quay: góc α = ωt ⇒ Φ = BS·cos(ωt) ⇒ E = −dΦ/dt = BSω·sin(ωt) = BSω·cos(ωt − π/2).",
+          "Thanh chuyển động vuông góc B: sau dt thanh quét diện tích dS = l·v·dt ⇒ dΦ = B·l·v·dt ⇒ |E_c| = dΦ/dt = Blv."
+        ],
+      },
+      {
+        cat: "c5", tag: "Ch.V · Cảm ứng ĐT", title: "4. Mạch tự cảm khi ngắt khóa K",
+        html: `<i>I</i>(<i>t</i>) = <i>I</i>₀<i>e</i><sup>−(<i>R</i>+<i>r</i>)<i>t</i>/<i>L</i></sup> ; <i>Q</i> = ∫<sub>0</sub><sup>∞</sup><i>RI</i>²<i>dt</i>`,
+        units: "R: điện trở ngoài | r: điện trở trong ống dây",
+        proof: [
+          "Phương trình mạch kín không nguồn: (R+r)I = E_tc = −L·dI/dt ⇒ dI/I = −[(R+r)/L]dt.",
+          "Tích phân từ 0 đến t với điều kiện đầu I(0) = I₀: ln(I/I₀) = −[(R+r)/L]t ⇒ I = I₀·e^(−(R+r)t/L).",
+          "Nếu r = 0, toàn bộ năng lượng từ chuyển thành nhiệt: Q = ∫[0→∞] RI²dt = ½LI₀²."
+        ],
+      },
+
+      // CHƯƠNG VI
+      {
+        cat: "c6", tag: "Ch.VI · Maxwell", title: "1. Maxwell – Faraday (Điện trường xoáy)",
+        html: `∮${V("E")}·<i>d</i>${V("l")} = −${F("<i>d</i>", "<i>dt</i>")}∫${V("B")}·<i>d</i>${V("S")} ⇔ rot${V("E")} = −${F("∂" + V("B"), "∂<i>t</i>")}`,
+        units: "Từ trường biến thiên theo thời gian sinh ra điện trường xoáy",
+        proof: [
+          "Xuất phát từ định luật cảm ứng Faraday E_c = −dΦ_B/dt, trong đó E_c = ∮ E⃗·dl⃗ và Φ_B = ∫ B⃗·dS⃗.",
+          "Áp dụng định lý Stokes: ∮ E⃗·dl⃗ = ∫ (rot E⃗)·dS⃗ = −∫ (∂B⃗/∂t)·dS⃗.",
+          "Vì đúng với mọi mặt S bất kỳ ⇒ rot E⃗ = −∂B⃗/∂t."
+        ],
+      },
+      {
+        cat: "c6", tag: "Ch.VI · Maxwell", title: "2. Maxwell – Ampère & Dòng điện dịch",
+        html: `∮${V("H")}·<i>d</i>${V("l")} = ∫(${V("j")} + ${F("∂" + V("D"), "∂<i>t</i>")})·<i>d</i>${V("S")} ; ${V("j")}<sub>d</sub> = ε₀ε${F("∂" + V("E"), "∂<i>t</i>")}`,
+        units: "j_tp = j + j_d = σE⃗ + ε₀ε(∂E⃗/∂t)",
+        proof: [
+          "Trong tụ điện đang nạp, dòng dẫn I_dẫn ngừng ở bản tụ nhưng dòng phải liên tục. Do D = σ = Q/S ⇒ dD/dt = (1/S)·dQ/dt = I/S.",
+          "Maxwell định nghĩa mật độ dòng điện dịch j⃗_d = ∂D⃗/∂t = ε₀ε(∂E⃗/∂t).",
+          "Bổ sung j⃗_d vào định luật Ampère: rot H⃗ = j⃗ + ∂D⃗/∂t."
+        ],
+      },
+      {
+        cat: "c6", tag: "Ch.VI · Maxwell", title: "3. O-G cho E, B & Năng lượng điện từ",
+        html: `div${V("D")} = ρ ; div${V("B")} = 0 ; <i>w</i> = ${F("1", "2")}(ε₀ε<i>E</i>² + μ₀μ<i>H</i>²)`,
+        units: "Đường sức từ luôn khép kín (không tồn tại đơn cực từ)",
+        proof: [
+          "Áp dụng định lý phân kỳ (Gauss–Ostrogradski) biến tích phân mặt ∮ D⃗·dS⃗ = ∫ ρ dV thành ∫ (div D⃗ − ρ)dV = 0 ⇒ div D⃗ = ρ.",
+          "Tương tự từ ∮ B⃗·dS⃗ = 0 ⇒ div B⃗ = 0.",
+          "Mật độ năng lượng tổng bằng tổng mật độ năng lượng điện và từ: w = w_e + w_m = ½(D⃗·E⃗ + B⃗·H⃗)."
+        ],
+      },
+
+      // CHƯƠNG VII
+      {
+        cat: "c7", tag: "Ch.VII · Dao động ĐT", title: "1. Mạch dao động lý tưởng LC",
+        html: `ω₀ = ${F("1", "√(<i>LC</i>)")} ; <i>T</i> = 2π√(<i>LC</i>) ; <i>I</i>₀ = <i>Q</i>₀ω₀`,
+        units: "Q = Q₀cos(ω₀t) | I = −dQ/dt = Q₀ω₀cos(ω₀t + π/2)",
+        proof: [
+          "Phương trình điện áp vòng kín LC: U_C + U_L = 0 ⇒ Q/C + L·d²Q/dt² = 0 ⇒ Q″ + (1/LC)Q = 0.",
+          "Đây là phương trình dao động điều hòa với tần số góc ω₀ = 1/√(LC) và chu kỳ T = 2π/ω₀ = 2π√(LC).",
+          "Đạo hàm Q(t) = Q₀cos(ω₀t): I(t) = −Q′ = Q₀ω₀sin(ω₀t) = Q₀ω₀cos(ω₀t − π/2)."
+        ],
+      },
+      {
+        cat: "c7", tag: "Ch.VII · Dao động ĐT", title: "2. Dao động điện từ tắt dần RLC",
+        html: `<i>I</i> = <i>I</i>₀<i>e</i><sup>−β<i>t</i></sup>cos(ω<i>t</i>+φ) ; β=${F("<i>R</i>", "2<i>L</i>")} ; ω=√(ω₀²−β²)`,
+        units: "δ = βT | t = ln(γ/100) / (−2β)",
+        proof: [
+          "Áp dụng Kirchhoff cho mạch RLC: L·Q″ + R·Q′ + Q/C = 0 ⇒ Q″ + 2βQ′ + ω₀²Q = 0 (đặt β = R/(2L), ω₀² = 1/(LC)).",
+          "Phương trình đặc trưng λ² + 2βλ + ω₀² = 0 ⇒ nghiệm phức λ = −β ± i√(ω₀² − β²) khi β < ω₀.",
+          "Suy ra nghiệm tắt dần biên độ e^(−βt) với ω = √(ω₀² − β²); từ A(t)/A₀ = e^(−βt) = γ/100 giải ra t."
+        ],
+      },
+      {
+        cat: "c7", tag: "Ch.VII · Dao động ĐT", title: "3. Dao động điện từ cưỡng bức",
+        html: `<i>I</i>₀ = ${F("ξ₀", "√[<i>R</i>² + (Ω<i>L</i> − 1/(Ω<i>C</i>))²]")}`,
+        units: "Cộng hưởng khi Ω = ω₀ = 1/√(LC) ⇒ I₀ max = ξ₀/R",
+        proof: [
+          "Dùng phương pháp số phức cho nguồn ξ = ξ₀e^(iΩt): tổng trở Z = R + i(ΩL − 1/(ΩC)).",
+          "Biên độ dòng: I₀ = ξ₀ / |Z| = ξ₀ / √[R² + (ΩL − 1/(ΩC))²].",
+          "Độ lệch pha chuẩn giữa nguồn và dòng: tanφ = (ΩL − 1/(ΩC)) / R; biên độ đạt cực đại khi ΩL = 1/(ΩC) ⇔ Ω = 1/√(LC)."
+        ],
+        note: "Lưu ý PDF PH1120 trang 9 in nhầm cot φ = (ΩL − 1/(ΩC))/R; đúng theo pha I = I₀cos(Ωt − φ) là tan φ = (ΩL − 1/(ΩC))/R."
+      },
+    ];
+
+    // ================== GLOBAL STATE ==================
+    const canvas = document.getElementById("fieldCanvas");
+    const ctx = canvas.getContext("2d");
+    let activeCategory = "mag";
+    let activePresetId = "wire";
+    let magnetFlip = 1;
+    let solidMode = true;
+    let systemCharges = [
+      { x: -7.5, y: 3.5, q: 5 },
+      { x: 6.5, y: 3.2, q: -4 },
+      { x: -3.2, y: -4.2, q: 3.5 },
+      { x: 4.5, y: -3.6, q: -3 },
+    ];
+    let selectedChargeIdx = 0;
+    let draggingChargeIdx = -1;
+    let paramValues = {};
+    let probe = null;
+    let cachedLines = [];
+    let linesDirty = true;
+    let animTime = 0;
+    let animSpeed = 1.0;
+    let playing = true;
+    let lastFrame = performance.now();
+    let currentLibTab = "all";
+    let expandedProofs = new Set();
+
+    const getPreset = () => PRESETS.find((p) => p.id === activePresetId);
+    function initDefaults(p) { paramValues = {}; p.params.forEach((x) => (paramValues[x.key] = x.def)); }
+    const worldToScreen = (wx, wy, w, h) => [((wx + WORLD_X) / (2 * WORLD_X)) * w, ((WORLD_Y - wy) / (2 * WORLD_Y)) * h];
+    const screenToWorld = (sx, sy, w, h) => [(sx / w) * (2 * WORLD_X) - WORLD_X, WORLD_Y - (sy / h) * (2 * WORLD_Y)];
+
+    function fmtSI(val, unit) {
+      const a = Math.abs(val);
+      if (a === 0 || !isFinite(val)) return `0 ${unit}`;
+      if (a >= 1e6) return `${(val / 1e6).toFixed(2)} M${unit}`;
+      if (a >= 1e3) return `${(val / 1e3).toFixed(2)} k${unit}`;
+      if (a >= 1) return `${val.toFixed(2)} ${unit}`;
+      if (a >= 1e-3) return `${(val * 1e3).toFixed(2)} m${unit}`;
+      if (a >= 1e-6) return `${(val * 1e6).toFixed(2)} μ${unit}`;
+      return `${val.toExponential(2)} ${unit}`;
+    }
+
+    function drawArrowHead(x, y, ang, size, color) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.fillStyle = color;
+      ctx.beginPath(); ctx.moveTo(size, 0); ctx.lineTo(-size * 0.75, size * 0.56);
+      ctx.lineTo(-size * 0.32, 0); ctx.lineTo(-size * 0.75, -size * 0.56); ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+
+    function drawAnimatedComets(pts, color, glow, count, speed, reverse = false) {
+      if (pts.length < 4 || !document.getElementById("chkWaves").checked) return;
+      ctx.save();
+      for (let k = 0; k < count; k++) {
+        let frac = (k / count + animTime * speed) % 1;
+        if (frac < 0) frac += 1;
+        if (reverse) frac = 1 - frac;
+        const idx = Math.min(pts.length - 2, Math.floor(frac * (pts.length - 1)));
+        const p = pts[idx], p2 = pts[Math.min(pts.length - 1, idx + 1)];
+        const ang = Math.atan2(p2[1] - p[1], p2[0] - p[0]) + (reverse ? Math.PI : 0);
+        ctx.fillStyle = color; ctx.shadowColor = glow; ctx.shadowBlur = 9;
+        ctx.beginPath(); ctx.arc(p[0], p[1], 3.1, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+        drawArrowHead(p[0], p[1], ang, 4.6, color);
+      }
+      ctx.restore();
+    }
+
+    function drawBackgroundGrid(w, h) {
+      const grad = ctx.createRadialGradient(w * 0.5, h * 0.5, h * 0.05, w * 0.5, h * 0.5, w * 0.72);
+      grad.addColorStop(0, activeCategory === "mag" ? "rgba(14, 48, 88, 0.55)" : "rgba(74, 42, 16, 0.45)");
+      grad.addColorStop(1, "#050914");
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+      ctx.save(); ctx.strokeStyle = "rgba(148, 163, 184, 0.08)"; ctx.lineWidth = 1;
+      for (let x = 44; x < w; x += 44) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+      for (let y = 44; y < h; y += 44) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+      ctx.restore();
+    }
+
+    function drawInsetBox(w, h, title, fn, bw = 166, bh = 132) {
+      if (!document.getElementById("chkInset").checked) return;
+      const bx = w - bw - 14, by = 14;
+      ctx.save();
+      ctx.fillStyle = "rgba(8, 13, 28, 0.9)"; ctx.strokeStyle = "#334b85"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#fde68a"; ctx.font = "700 10.5px Segoe UI, sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(title, bx + bw / 2, by + 15);
+      ctx.beginPath(); ctx.rect(bx + 6, by + 21, bw - 12, bh - 26); ctx.clip();
+      fn(bx, by, bw, bh);
+      ctx.restore();
+    }
+
+    function draw2DWireDot(x, y, I, r = 8) {
+      const zero = Math.abs(I) < 0.05, out = I > 0;
+      ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = zero ? "#475569" : out ? "#0284c7" : "#be123c"; ctx.fill();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke();
+      if (!zero) {
+        if (out) { ctx.beginPath(); ctx.arc(x, y, r * 0.3, 0, Math.PI * 2); ctx.fillStyle = "#fff"; ctx.fill(); }
+        else { const d = r * 0.45; ctx.beginPath(); ctx.moveTo(x - d, y - d); ctx.lineTo(x + d, y + d); ctx.moveTo(x + d, y - d); ctx.lineTo(x - d, y + d); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.7; ctx.stroke(); }
+      }
+      ctx.restore();
+    }
+
+    function drawWireRod3D(x, yTop, yBot, radius, I, label, bend = 0) {
+      const cxAt = (t) => x + bend * Math.sin(t * Math.PI);
+      ctx.save(); ctx.lineCap = "round";
+      ctx.beginPath();
+      for (let i = 0; i <= 24; i++) { const t = i / 24; i ? ctx.lineTo(cxAt(t), yTop + t * (yBot - yTop)) : ctx.moveTo(cxAt(t), yTop + t * (yBot - yTop)); }
+      ctx.strokeStyle = "rgba(180,83,9,0.34)"; ctx.lineWidth = radius * 2.5; ctx.stroke();
+      ctx.strokeStyle = "#b45309"; ctx.lineWidth = radius * 2; ctx.stroke();
+      ctx.beginPath();
+      for (let i = 0; i <= 24; i++) { const t = i / 24; i ? ctx.lineTo(cxAt(t) - radius * 0.32, yTop + t * (yBot - yTop)) : ctx.moveTo(cxAt(t) - radius * 0.32, yTop + t * (yBot - yTop)); }
+      ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = radius * 0.5; ctx.globalAlpha = 0.72; ctx.stroke(); ctx.globalAlpha = 1;
+      [yBot, yTop].forEach((cy, idx) => {
+        ctx.fillStyle = idx ? "#f59e0b" : "#78350f";
+        ctx.beginPath(); ctx.ellipse(x, cy, radius, radius * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 1.2; ctx.stroke();
+      });
+      if (Math.abs(I) > 0.05) {
+        const dir = I > 0 ? -1 : 1, rate = 0.28 + Math.abs(I) * 0.03;
+        for (let k = 0; k < 6; k++) {
+          let t = (k / 6 + animTime * rate * dir) % 1; if (t < 0) t += 1;
+          const px = cxAt(t), py = yTop + t * (yBot - yTop);
+          ctx.fillStyle = "#fef08a"; ctx.beginPath(); ctx.arc(px, py, 3.9, 0, Math.PI * 2); ctx.fill();
+          drawArrowHead(px, py, dir < 0 ? -Math.PI / 2 : Math.PI / 2, 5.5, "#fff7ed");
+        }
+      }
+      if (label) {
+        const ax = x + radius + 20;
+        ctx.fillStyle = "#fef3c7"; ctx.font = "700 12.5px Segoe UI, sans-serif"; ctx.textAlign = "left";
+        ctx.fillText(label, ax + 6, yTop + 44);
+      }
+      ctx.restore();
+    }
+
+    function drawProfileGraphInset(w, h, title, R, rRef, isSolid, powerOut, color, unitLabel) {
+      drawInsetBox(w, h, title, (bx, by, bw, bh) => {
+        const gx = bx + 26, gy = by + bh - 22, gw = bw - 40, gh = bh - 50;
+        ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(gx, gy - gh); ctx.lineTo(gx, gy); ctx.lineTo(gx + gw, gy); ctx.stroke();
+        const rMax = R * 3.2;
+        const valNorm = (r) => r < R ? (isSolid ? r / R : 0) : Math.pow(R / r, powerOut);
+        const xR = gx + (R / rMax) * gw;
+        ctx.strokeStyle = "rgba(248,113,113,0.55)"; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(xR, gy); ctx.lineTo(xR, gy - gh * 0.9); ctx.stroke(); ctx.setLineDash([]);
+        ctx.strokeStyle = color; ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i <= 72; i++) {
+          const r = (i / 72) * rMax, px = gx + (r / rMax) * gw, py = gy - valNorm(r) * gh * 0.86;
+          i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+        }
+        ctx.stroke();
+        const rc = Math.min(rMax, Math.max(0, rRef));
+        ctx.fillStyle = "#34d399"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.arc(gx + (rc / rMax) * gw, gy - valNorm(rc) * gh * 0.86, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#cbd5e1"; ctx.font = "600 9.5px Segoe UI, sans-serif";
+        ctx.fillText("R", xR, gy + 12); ctx.fillText("r", gx + gw + 6, gy + 4); ctx.fillText(unitLabel, gx - 9, gy - gh + 5);
+        ctx.fillStyle = "#6ee7b7"; ctx.fillText(`r=${rRef.toFixed(1)}cm`, gx + gw * 0.62, by + 30);
+      });
+    }
+
+    // ================== FIELD EVALUATOR (for probe & streamlines) ==================
+    function evalField(x, y) {
+      const id = activePresetId, pv = paramValues;
+      if (id === "wire" || id === "finite_wire") {
+        const coef = (MU0 * (pv.I || 0)) / (2 * Math.PI * (x * x + y * y + 0.01) * 1e-4);
+        return { fx: -coef * y * 0.01, fy: coef * x * 0.01, pot: null };
+      }
+      if (id === "solid_wire") {
+        const R = pv.R * 0.01, r = Math.hypot(x, y) * 0.01;
+        const B = r < R ? (MU0 * pv.I * r) / (2 * Math.PI * R * R) : (MU0 * pv.I) / (2 * Math.PI * Math.max(r, 1e-6));
+        return { fx: B, fy: 0, pot: null };
+      }
+      if (id === "bar_magnet") {
+        const halfL = pv.length / 2, mPole = (pv.strength * magnetFlip) / (pv.length * 0.01);
+        let bx = 0, by = 0;
+        [-0.9, -0.45, 0, 0.45, 0.9].forEach((oy) => {
+          const dxN = (x + halfL) * 0.01, dyN = (y - oy) * 0.01, r2N = dxN * dxN + dyN * dyN + 1.2e-4, r3N = r2N * Math.sqrt(r2N);
+          const dxS = (x - halfL) * 0.01, dyS = (y - oy) * 0.01, r2S = dxS * dxS + dyS * dyS + 1.2e-4, r3S = r2S * Math.sqrt(r2S);
+          const k = (MU0 / (4 * Math.PI)) * mPole / 5;
+          bx += k * (dxN / r3N - dxS / r3S); by += k * (dyN / r3N - dyS / r3S);
+        });
+        return { fx: bx, fy: by, pot: null };
+      }
+      if (id === "point_charge") {
+        const q = pv.q1 * 1e-6, xm = x * 0.01, ym = y * 0.01, r2 = xm * xm + ym * ym + 1e-5, r = Math.sqrt(r2);
+        return { fx: (K_COULOMB * q / r2) * (xm / r), fy: (K_COULOMB * q / r2) * (ym / r), pot: K_COULOMB * q / Math.sqrt(xm * xm + ym * ym + 4e-4) };
+      }
+      if (id === "dipole" || id === "same_charges") {
+        const hd = pv.d / 2;
+        return sumCharges([{ x: -hd, y: 0, q: pv.q1 }, { x: hd, y: 0, q: pv.q2 }], x, y);
+      }
+      if (id === "charge_system") return sumCharges(systemCharges, x, y);
+      if (id === "sphere") {
+        const Q = pv.Q * 1e-6, Rm = pv.R * 0.01, xm = x * 0.01, ym = y * 0.01, r = Math.hypot(xm, ym);
+        if (r < 1e-7) return { fx: 0, fy: 0, pot: (solidMode ? 1.5 : 1) * K_COULOMB * Q / Rm };
+        if (r < Rm) return solidMode ? { fx: K_COULOMB * Q * xm / (Rm ** 3), fy: K_COULOMB * Q * ym / (Rm ** 3), pot: K_COULOMB * Q / (2 * Rm) * (3 - (r / Rm) ** 2) } : { fx: 0, fy: 0, pot: K_COULOMB * Q / Rm };
+        return { fx: K_COULOMB * Q * xm / (r ** 3), fy: K_COULOMB * Q * ym / (r ** 3), pot: K_COULOMB * Q / r };
+      }
+      if (id === "cylinder") {
+        const lam = pv.lam * 1e-6, Rm = pv.R * 0.01, r = Math.abs(y) * 0.01, s = y >= 0 ? 1 : -1;
+        if (r < Rm) return { fx: 0, fy: solidMode ? s * lam * r / (2 * Math.PI * EPS0 * Rm * Rm) : 0, pot: 0 };
+        return { fx: 0, fy: s * lam / (2 * Math.PI * EPS0 * r), pot: (-lam / (2 * Math.PI * EPS0)) * Math.log(r / Rm) };
+      }
+      if (id === "inf_plane") {
+        const E = (pv.sigma * 1e-6) / (2 * EPS0 * pv.eps);
+        return { fx: 0, fy: (y >= 0 ? 1 : -1) * E, pot: -E * Math.abs(y) * 0.01 };
+      }
+      if (id === "capacitor") {
+        const E = pv.U / (pv.d * 0.01);
+        return { fx: 0, fy: -E, pot: -E * y * 0.01 };
+      }
+      return { fx: 0, fy: 0, pot: null };
+    }
+
+    function sumCharges(arr, x, y) {
+      let ex = 0, ey = 0, pot = 0;
+      for (const c of arr) {
+        const q = c.q * 1e-6, dx = (x - c.x) * 0.01, dy = (y - c.y) * 0.01;
+        const r2 = dx * dx + dy * dy + 1e-5, r = Math.sqrt(r2), coef = K_COULOMB * q / r2;
+        ex += coef * (dx / r); ey += coef * (dy / r);
+        pot += K_COULOMB * q / Math.sqrt(dx * dx + dy * dy + 4e-4);
+      }
+      return { fx: ex, fy: ey, pot };
+    }
+
+    // ================== STREAMLINE ENGINE (bar_magnet, charges) ==================
+    const dirAt = (x, y, sign) => { const f = evalField(x, y), m = Math.hypot(f.fx, f.fy); return m < 1e-18 ? null : { ux: f.fx / m * sign, uy: f.fy / m * sign }; };
+    function stopHit(x, y) {
+      if (Math.abs(x) > WORLD_X + 0.8 || Math.abs(y) > WORLD_Y + 0.8) return true;
+      const pv = paramValues;
+      if (activePresetId === "bar_magnet") return Math.abs(x) < pv.length / 2 - 0.1 && Math.abs(y) < 1.35;
+      if (activePresetId === "point_charge") return Math.hypot(x, y) < 0.78;
+      if (activePresetId === "dipole" || activePresetId === "same_charges") return Math.hypot(x + pv.d / 2, y) < 0.78 || Math.hypot(x - pv.d / 2, y) < 0.78;
+      if (activePresetId === "charge_system") return systemCharges.some((c) => Math.hypot(x - c.x, y - c.y) < 0.75);
+      return false;
+    }
+    function traceLine(sx, sy, dirSign, maxSteps = 440, ds = 0.15) {
+      const pts = [[sx, sy]]; let x = sx, y = sy;
+      for (let i = 0; i < maxSteps; i++) {
+        const k1 = dirAt(x, y, dirSign); if (!k1) break;
+        const k2 = dirAt(x + 0.5 * ds * k1.ux, y + 0.5 * ds * k1.uy, dirSign); if (!k2) break;
+        const k3 = dirAt(x + 0.5 * ds * k2.ux, y + 0.5 * ds * k2.uy, dirSign); if (!k3) break;
+        const k4 = dirAt(x + ds * k3.ux, y + ds * k3.uy, dirSign); if (!k4) break;
+        const nx = x + (ds / 6) * (k1.ux + 2 * k2.ux + 2 * k3.ux + k4.ux);
+        const ny = y + (ds / 6) * (k1.uy + 2 * k2.uy + 2 * k3.uy + k4.uy);
+        if (stopHit(nx, ny)) break;
+        pts.push([nx, ny]); x = nx; y = ny;
+      }
+      return pts;
+    }
+    function rebuildStreamlines() {
+      cachedLines = [];
+      const id = activePresetId, pv = paramValues, seeds = [];
+      if (id === "bar_magnet") {
+        const hl = pv.length / 2, n = Math.round(pv.density), ns = Math.max(4, Math.floor(n / 2));
+        for (let i = 0; i < ns; i++) { const a = 0.25 + (i / (ns - 1)) * Math.PI * 1.5; seeds.push({ x: -hl + Math.cos(a) * 0.85, y: Math.sin(a) * 1.65, mode: "both" }); }
+        const nb = Math.max(2, Math.floor((n - ns) / 2));
+        for (let i = 0; i < nb; i++) { const x = -hl + (0.2 + (i / Math.max(1, nb - 1)) * 0.45) * hl; seeds.push({ x, y: 1.65, mode: "both" }, { x, y: -1.65, mode: "both" }); }
+      } else if (id === "point_charge" && Math.abs(pv.q1) > 0.01) {
+        const n = Math.round(pv.density), d = pv.q1 > 0 ? 1 : -1;
+        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; seeds.push({ x: Math.cos(a) * 0.95, y: Math.sin(a) * 0.95, mode: d > 0 ? "fwd" : "bwd", ds: 0.17, ms: 220 }); }
+      } else if (id === "dipole" || id === "same_charges") {
+        [{ x: -pv.d / 2, y: 0, q: pv.q1 }, { x: pv.d / 2, y: 0, q: pv.q2 }].forEach((c) => {
+          if (Math.abs(c.q) < 0.05) return; const d = c.q > 0 ? 1 : -1;
+          for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; seeds.push({ x: c.x + Math.cos(a) * 0.95, y: Math.sin(a) * 0.95, mode: d > 0 ? "fwd" : "bwd", ds: 0.14, ms: 440 }); }
+        });
+      } else if (id === "charge_system") {
+        const n = Math.round(pv.density);
+        systemCharges.forEach((c) => {
+          if (Math.abs(c.q) < 0.05) return; const d = c.q > 0 ? 1 : -1;
+          for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; seeds.push({ x: c.x + Math.cos(a) * 0.92, y: c.y + Math.sin(a) * 0.92, mode: d > 0 ? "fwd" : "bwd", ds: 0.14, ms: 440 }); }
+        });
+      }
+      seeds.forEach((s) => {
+        const ds = s.ds || 0.15, ms = s.ms || 440;
+        const pts = s.mode === "both"
+          ? traceLine(s.x, s.y, -1, ms / 2, ds).reverse().slice(0, -1).concat(traceLine(s.x, s.y, 1, ms / 2, ds))
+          : (s.mode === "fwd" ? traceLine(s.x, s.y, 1, ms, ds) : traceLine(s.x, s.y, -1, ms, ds).reverse());
+        if (pts.length >= 6) cachedLines.push(pts);
+      });
+      linesDirty = false;
+    }
+
+    function drawEquipotentials(w, h) {
+      if (activeCategory !== "elec" || !document.getElementById("chkEquip").checked) return;
+      const gx = 84, gy = 52, vals = new Float32Array(gx * gy), fin = [];
+      for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) {
+        const p = evalField((i / (gx - 1)) * 2 * WORLD_X - WORLD_X, WORLD_Y - (j / (gy - 1)) * 2 * WORLD_Y).pot;
+        vals[j * gx + i] = p === null ? NaN : p; if (p !== null && isFinite(p)) fin.push(p);
+      }
+      if (fin.length < 10) return; fin.sort((a, b) => a - b);
+      const lo = fin[Math.floor(fin.length * 0.08)], hi = fin[Math.floor(fin.length * 0.92)];
+      ctx.save(); ctx.strokeStyle = "rgba(253,224,71,0.34)"; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+      for (let l = 1; l < 10; l++) {
+        const lv = lo + (l / 10) * (hi - lo); ctx.beginPath();
+        for (let j = 0; j < gy - 1; j++) for (let i = 0; i < gx - 1; i++) {
+          const v00 = vals[j * gx + i] - lv, v10 = vals[j * gx + i + 1] - lv, v11 = vals[(j + 1) * gx + i + 1] - lv, v01 = vals[(j + 1) * gx + i] - lv;
+          const hits = [], ip = (va, vb, x1, y1, x2, y2) => { if ((va > 0) !== (vb > 0)) { const t = va / (va - vb); hits.push([x1 + t * (x2 - x1), y1 + t * (y2 - y1)]); } };
+          const x0 = (i / (gx - 1)) * w, x1 = ((i + 1) / (gx - 1)) * w, y0 = (j / (gy - 1)) * h, y1 = ((j + 1) / (gy - 1)) * h;
+          ip(v00, v10, x0, y0, x1, y0); ip(v10, v11, x1, y0, x1, y1); ip(v11, v01, x1, y1, x0, y1); ip(v01, v00, x0, y1, x0, y0);
+          if (hits.length >= 2) { ctx.moveTo(hits[0][0], hits[0][1]); ctx.lineTo(hits[1][0], hits[1][1]); }
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function draw3DSphereCharge(wx, wy, q, label, w, h) {
+      const [sx, sy] = worldToScreen(wx, wy, w, h), r = 19, isPos = q > 0, zero = Math.abs(q) < 0.01;
+      ctx.save();
+      const g = ctx.createRadialGradient(sx - 5, sy - 5, 3, sx, sy, r);
+      if (zero) { g.addColorStop(0, "#cbd5e1"); g.addColorStop(1, "#334155"); }
+      else if (isPos) { g.addColorStop(0, "#fecaca"); g.addColorStop(0.45, "#ef4444"); g.addColorStop(1, "#7f1d1d"); }
+      else { g.addColorStop(0, "#bfdbfe"); g.addColorStop(0.45, "#3b82f6"); g.addColorStop(1, "#1e3a8a"); }
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.font = "800 20px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(zero ? "0" : isPos ? "+" : "−", sx, sy + 0.5);
+      ctx.font = "700 11px Segoe UI, sans-serif"; ctx.textBaseline = "top"; ctx.fillText(label, sx, sy + r + 5);
+      ctx.restore();
+    }
+
+    // ================== RENDERERS ==================
+    function renderWire3D(w, h) {
+      const I = paramValues.I, layers = Math.round(paramValues.density), cx = w * 0.45, yT = h * 0.13, yB = h * 0.87;
+      const rxB = Math.min(w, h) * 0.27, radii = [rxB * 0.48, rxB * 0.78, rxB * 1.1];
+      const ys = Array.from({ length: layers }, (_, i) => yT + (layers === 1 ? 0.5 : 0.22 + (i / (layers - 1)) * 0.56) * (yB - yT));
+      const arc = (cy, rx, a0, a1) => Array.from({ length: 42 }, (_, i) => { const a = a0 + (i / 41) * (a1 - a0); return [cx + rx * Math.cos(a), cy + rx * 0.3 * Math.sin(a)]; });
+      const showL = document.getElementById("chkLines").checked && Math.abs(I) > 0.05, d = I > 0 ? 1 : -1;
+      if (showL) ys.forEach((cy) => radii.forEach((rx) => { const p = arc(cy, rx, Math.PI, Math.PI * 2); ctx.save(); ctx.strokeStyle = "rgba(56,189,248,0.3)"; ctx.lineWidth = 1.5; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -d * animTime * 42; ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); ctx.restore(); }));
+      drawWireRod3D(cx, yT, yB, 14, I, `I = ${I} A`);
+      if (showL) ys.forEach((cy) => radii.forEach((rx, ri) => { const p = arc(cy, rx, 0, Math.PI); ctx.save(); ctx.strokeStyle = "rgba(56,189,248,0.92)"; ctx.lineWidth = ri ? 1.9 : 2.5; ctx.setLineDash([10, 6]); ctx.lineDashOffset = -d * animTime * 42; ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); ctx.restore(); drawAnimatedComets(d > 0 ? p.slice().reverse() : p, "#e0f2fe", "#38bdf8", 1, 0.28 - ri * 0.04 + Math.abs(I) * 0.02); }));
+      drawInsetBox(w, h, "Mặt cắt từ trên", (bx, by, bw, bh) => {
+        const ix = bx + bw / 2, iy = by + 72;
+        if (Math.abs(I) > 0.05) [18, 30, 41].forEach((r) => { ctx.strokeStyle = "rgba(56,189,248,0.75)"; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(ix, iy, r, 0, Math.PI * 2); ctx.stroke(); const a = animTime * (I > 0 ? -1.4 : 1.4); drawArrowHead(ix + Math.cos(a) * r, iy + Math.sin(a) * r, a + (I > 0 ? -Math.PI / 2 : Math.PI / 2), 4, "#7dd3fc"); });
+        draw2DWireDot(ix, iy, I, 8.5);
+      }, 136, 126);
+    }
+
+    function renderFiniteWire3D(w, h) {
+      const I = paramValues.I, L = paramValues.L, r = paramValues.rRef, shift = paramValues.shift;
+      const cx = w * 0.36, cy = h * 0.52, sc = Math.min(w, h) * 0.036;
+      const yTop = cy - (L / 2) * sc, yBot = cy + (L / 2) * sc;
+      const ax = cx + r * sc, ay = cy + shift * sc;
+      drawWireRod3D(cx, yTop, yBot, 10, I, `I = ${I} A`);
+      ctx.save();
+      ctx.strokeStyle = "#94a3b8"; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(cx, ay); ctx.lineTo(ax, ay); ctx.stroke();
+      ctx.strokeStyle = "#fbbf24";
+      ctx.beginPath(); ctx.moveTo(cx, yTop); ctx.lineTo(ax, ay); ctx.lineTo(cx, yBot); ctx.stroke();
+      ctx.setLineDash([]);
+      // Point A & animated B dot (⊙ or ⊗)
+      draw2DWireDot(ax, ay, -I, 12);
+      ctx.fillStyle = "#f8fafc"; ctx.font = "700 13px Segoe UI, sans-serif";
+      ctx.fillText(`A  (r = ${r} cm)`, ax + 18, ay + 4);
+      const t1 = Math.atan2(r, ay - yTop) * 180 / Math.PI;
+      const t2 = 180 - Math.atan2(r, yBot - ay) * 180 / Math.PI;
+      ctx.fillStyle = "#fde68a"; ctx.font = "600 12px Segoe UI, sans-serif";
+      ctx.fillText(`θ₁ = ${t1.toFixed(1)}°`, cx + 16, yTop + 34);
+      ctx.fillText(`θ₂ = ${t2.toFixed(1)}°`, cx + 16, yBot - 24);
+      ctx.restore();
+    }
+
+    function renderSolidWire3D(w, h) {
+      const I = paramValues.I, R = paramValues.R, rRef = paramValues.rRef;
+      const cx = w * 0.43, cy = h * 0.52, rPx = R * Math.min(h * 0.044, 21), len = Math.min(w * 0.5, 380);
+      const xL = cx - len / 2, xR = cx + len / 2, rxCap = rPx * 0.34, d = I >= 0 ? 1 : -1;
+      ctx.save();
+      const g = ctx.createLinearGradient(0, cy - rPx, 0, cy + rPx);
+      g.addColorStop(0, "#fbbf24"); g.addColorStop(0.5, "#b45309"); g.addColorStop(1, "#451a03");
+      ctx.fillStyle = g; ctx.fillRect(xL, cy - rPx, len, rPx * 2);
+      ctx.beginPath(); ctx.ellipse(xL, cy, rxCap, rPx, 0, 0, Math.PI * 2); ctx.fillStyle = "#78350f"; ctx.fill(); ctx.strokeStyle = "#fde68a"; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(xR, cy, rxCap, rPx, 0, 0, Math.PI * 2); ctx.fillStyle = "#d97706"; ctx.fill(); ctx.stroke();
+      if (Math.abs(I) > 0.05) {
+        for (let k = 0; k < 6; k++) {
+          let t = (k / 6 + animTime * 0.35 * d) % 1; if (t < 0) t += 1;
+          [-0.45, 0, 0.45].forEach((yf) => { ctx.fillStyle = "#fef08a"; ctx.beginPath(); ctx.arc(xL + t * len, cy + yf * rPx, 3.3, 0, Math.PI * 2); ctx.fill(); });
+        }
+      }
+      // Concentric B ring at rRef
+      const gOff = rRef * Math.min(h * 0.044, 21);
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.2; ctx.setLineDash([7, 5]); ctx.lineDashOffset = -d * animTime * 40;
+      ctx.beginPath(); ctx.ellipse(cx, cy, gOff * 0.32, gOff, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#7dd3fc"; ctx.font = "700 12px Segoe UI, sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(`Vòng Ampère r = ${rRef.toFixed(1)} cm (${rRef < R ? "trong lõi" : "ngoài dây"})`, cx, cy + Math.max(gOff, rPx) + 22);
+      ctx.restore();
+      drawProfileGraphInset(w, h, "Đồ thị B(r) dây đặc", R, rRef, true, 1, "#38bdf8", "B");
+    }
+
+    function renderSolenoid3D(w, h) {
+      const I = paramValues.I, coils = Math.round(paramValues.coils), cx = w * 0.47, cy = h * 0.52;
+      const len = Math.min(w * 0.54, 430), radY = Math.min(h * 0.16, 74), radX = 24, xL = cx - len / 2, xR = cx + len / 2, d = I >= 0 ? 1 : -1;
+      const hs = coils * 24, back = [], front = [];
+      for (let i = 0; i < hs; i++) {
+        const u0 = i / hs, u1 = (i + 1) / hs, th0 = u0 * coils * Math.PI * 2, th1 = u1 * coils * Math.PI * 2;
+        const p0 = [xL + u0 * len + Math.cos(th0) * radX * 0.32, cy + Math.sin(th0) * radY];
+        const p1 = [xL + u1 * len + Math.cos(th1) * radX * 0.32, cy + Math.sin(th1) * radY];
+        (Math.cos((th0 + th1) / 2) < 0 ? back : front).push([p0, p1]);
+      }
+      ctx.save(); ctx.lineCap = "round";
+      back.forEach(([a, b]) => { ctx.strokeStyle = "#78350f"; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); });
+      ctx.fillStyle = "rgba(148,163,184,0.16)"; ctx.fillRect(xL, cy - radY + 2, len, radY * 2 - 4);
+      ctx.restore();
+      if (document.getElementById("chkLines").checked && Math.abs(I) > 0.05) {
+        const cPts = Array.from({ length: 36 }, (_, i) => [xL - 95 + (i / 35) * (len + 190), cy]);
+        const flow = d > 0 ? cPts : cPts.slice().reverse();
+        ctx.save(); ctx.strokeStyle = "rgba(56,189,248,0.92)"; ctx.lineWidth = 2.4; ctx.setLineDash([12, 7]); ctx.lineDashOffset = -animTime * 46; ctx.beginPath(); flow.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.restore();
+        drawAnimatedComets(flow, "#e0f2fe", "#38bdf8", 3, 0.25);
+        [{ yf: -0.68, out: 112 }, { yf: -0.35, out: 72 }, { yf: 0.35, out: 72 }, { yf: 0.68, out: 112 }].forEach((ld) => {
+          const pts = []; for (let i = 0; i <= 36; i++) pts.push([xL - 22 + (i / 36) * (len + 44), cy + ld.yf * radY * 0.72]);
+          const side = ld.yf >= 0 ? 1 : -1, rx = len / 2 + 22 + ld.out * 0.55;
+          for (let i = 1; i < 44; i++) { const th = (i / 44) * Math.PI; pts.push([cx + Math.cos(th) * rx, cy + side * (radY * 0.5 + Math.sin(th) * ld.out)]); }
+          pts.push(pts[0]); const fl = d > 0 ? pts : pts.slice().reverse();
+          ctx.save(); ctx.strokeStyle = "rgba(56,189,248,0.82)"; ctx.lineWidth = 1.8; ctx.setLineDash([10, 6]); ctx.lineDashOffset = -animTime * 42; ctx.beginPath(); fl.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.restore();
+          drawAnimatedComets(fl, "#bae6fd", "#38bdf8", 2, 0.16);
+        });
+      }
+      ctx.save(); ctx.lineCap = "round";
+      front.forEach(([a, b]) => { ctx.strokeStyle = "#d97706"; ctx.lineWidth = 7.8; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 2.2; ctx.stroke(); });
+      if (Math.abs(I) > 0.05) {
+        for (let b = 0; b < coils * 2; b++) {
+          let u = (b / (coils * 2) + animTime * 0.05 * d) % 1; if (u < 0) u += 1;
+          const th = u * coils * Math.PI * 2;
+          if (Math.cos(th) >= 0) { ctx.fillStyle = "#fef08a"; ctx.beginPath(); ctx.arc(xL + u * len + Math.cos(th) * radX * 0.32, cy + Math.sin(th) * radY, 3.5, 0, Math.PI * 2); ctx.fill(); }
+        }
+        const rn = I > 0;
+        [[xL - 20, rn ? "S" : "N", rn ? "#2563eb" : "#dc2626"], [xR + 20, rn ? "N" : "S", rn ? "#dc2626" : "#2563eb"]].forEach(([x, txt, bg]) => {
+          ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(x - 15, cy - radY - 36, 30, 24, 6); ctx.fill();
+          ctx.fillStyle = "#fff"; ctx.font = "800 13px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(txt, x, cy - radY - 24);
+        });
+      }
+      ctx.restore();
+    }
+
+    function renderLoop3D(w, h) {
+      const I = paramValues.I, cx = w * 0.46, cy = h * 0.51, radY = Math.min(h * 0.27, 126) * (paramValues.R / 7), radX = radY * 0.44, d = I >= 0 ? 1 : -1;
+      const arc = (a0, a1) => Array.from({ length: 40 }, (_, i) => { const a = a0 + (i / 39) * (a1 - a0); return [cx + radX * Math.cos(a), cy + radY * Math.sin(a)]; });
+      const back = arc(Math.PI / 2, Math.PI * 1.5);
+      ctx.save(); ctx.beginPath(); back.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.strokeStyle = "#78350f"; ctx.lineWidth = 10; ctx.stroke(); ctx.strokeStyle = "#d97706"; ctx.lineWidth = 4.5; ctx.stroke(); ctx.restore();
+      if (document.getElementById("chkLines").checked && Math.abs(I) > 0.05) {
+        const ax = Array.from({ length: 34 }, (_, i) => [cx - 210 + (i / 33) * 420, cy]);
+        const fl = d > 0 ? ax : ax.slice().reverse();
+        ctx.save(); ctx.strokeStyle = "rgba(56,189,248,0.92)"; ctx.lineWidth = 2.5; ctx.setLineDash([12, 7]); ctx.lineDashOffset = -animTime * 46; ctx.beginPath(); fl.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.restore();
+        drawAnimatedComets(fl, "#e0f2fe", "#38bdf8", 3, 0.26);
+        for (let k = 1; k <= 3; k++) {
+          const rL = radY * (0.45 + k * 0.25);
+          [-1, 1].forEach((side) => {
+            const pts = Array.from({ length: 56 }, (_, i) => { const a = (i / 55) * Math.PI * 2; return [cx + Math.cos(a) * rL * 1.12, cy + side * (radY * 0.4 + rL * 0.48 - Math.sin(a) * rL * 0.48)]; });
+            const lfl = side * d > 0 ? pts : pts.slice().reverse();
+            ctx.save(); ctx.strokeStyle = "rgba(56,189,248,0.78)"; ctx.lineWidth = 1.7; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -animTime * 38; ctx.beginPath(); lfl.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.restore();
+            drawAnimatedComets(lfl, "#bae6fd", "#38bdf8", 2, 0.16);
+          });
+        }
+      }
+      const front = arc(-Math.PI / 2, Math.PI / 2);
+      ctx.save(); ctx.beginPath(); front.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.strokeStyle = "#b45309"; ctx.lineWidth = 11; ctx.stroke(); ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 3.2; ctx.stroke(); ctx.restore();
+      if (Math.abs(I) > 0.05) for (let b = 0; b < 10; b++) { const a = (b / 10) * Math.PI * 2 + animTime * 1.4 * d; ctx.fillStyle = Math.cos(a) >= 0 ? "#fef08a" : "#a16207"; ctx.beginPath(); ctx.arc(cx + radX * Math.cos(a), cy + radY * Math.sin(a), Math.cos(a) >= 0 ? 4.3 : 3, 0, Math.PI * 2); ctx.fill(); }
+      const hx = cx + paramValues.hAxis * 14;
+      ctx.save(); ctx.fillStyle = "#34d399"; ctx.beginPath(); ctx.arc(hx, cy, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#6ee7b7"; ctx.font = "700 11.5px Segoe UI, sans-serif"; ctx.fillText(`M (h=${paramValues.hAxis}cm)`, hx - 14, cy - 12); ctx.restore();
+    }
+
+    function renderTwoWires3D(w, h) {
+      const I1 = paramValues.I1, I2 = paramValues.I2, sep = Math.min(w * 0.42, 250) * (paramValues.d / 12), cx = w * 0.47, x1 = cx - sep / 2, x2 = cx + sep / 2;
+      const yT = h * 0.14, yB = h * 0.86, prod = I1 * I2, bend = prod === 0 ? 0 : (prod > 0 ? 13 : -13) * (1 + 0.18 * Math.sin(animTime * 4));
+      drawWireRod3D(x1, yT, yB, 11, I1, `I₁=${I1}A`, bend);
+      drawWireRod3D(x2, yT, yB, 11, I2, `I₂=${I2}A`, -bend);
+      if (prod !== 0) {
+        const fy = (yT + yB) / 2, fl = 44 + 5 * Math.sin(animTime * 4.5), col = prod > 0 ? "#34d399" : "#f87171";
+        ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 3.5;
+        if (prod > 0) {
+          ctx.beginPath(); ctx.moveTo(x1 + 20, fy); ctx.lineTo(x1 + 20 + fl, fy); ctx.stroke(); drawArrowHead(x1 + 20 + fl, fy, 0, 8, col);
+          ctx.beginPath(); ctx.moveTo(x2 - 20, fy); ctx.lineTo(x2 - 20 - fl, fy); ctx.stroke(); drawArrowHead(x2 - 20 - fl, fy, Math.PI, 8, col);
+        } else {
+          ctx.beginPath(); ctx.moveTo(x1 - 20, fy); ctx.lineTo(x1 - 20 - fl, fy); ctx.stroke(); drawArrowHead(x1 - 20 - fl, fy, Math.PI, 8, col);
+          ctx.beginPath(); ctx.moveTo(x2 + 20, fy); ctx.lineTo(x2 + 20 + fl, fy); ctx.stroke(); drawArrowHead(x2 + 20 + fl, fy, 0, 8, col);
+        }
+        ctx.fillStyle = col; ctx.font = "800 14px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText(prod > 0 ? "HÚT NHAU (F⃗)" : "ĐẨY NHAU (F⃗)", cx, fy - 18); ctx.restore();
+      }
+    }
+
+    function renderLorentzHelix(w, h) {
+      const aRad = paramValues.alpha * Math.PI / 180, cx = w * 0.14, cy = h * 0.5;
+      const pitchPx = Math.cos(aRad) * 90 + 1, radPx = Math.sin(aRad) * 76 * (paramValues.v / 5) / (paramValues.B / 6);
+      const Rshow = Math.min(115, Math.max(20, radPx));
+      // Uniform B field arrows
+      ctx.save();
+      for (let ry = 0.22; ry <= 0.78; ry += 0.14) {
+        const y = h * ry;
+        ctx.strokeStyle = "rgba(56,189,248,0.28)"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(w * 0.08, y); ctx.lineTo(w * 0.92, y); ctx.stroke();
+        drawArrowHead(w * 0.9, y, 0, 5.5, "rgba(56,189,248,0.5)");
+      }
+      ctx.fillStyle = "#7dd3fc"; ctx.font = "700 13px Segoe UI, sans-serif"; ctx.fillText("B⃗ đều →", w * 0.84, h * 0.17);
+      // 3D helix path
+      const turns = 4.2, steps = 260, pts = [];
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps, th = u * turns * Math.PI * 2;
+        pts.push([cx + u * (w * 0.68) * (pitchPx > 2 ? 1 : 0.02) + Math.cos(th) * Rshow * 0.25, cy + Math.sin(th) * Rshow]);
+      }
+      ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 2.4;
+      ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+      const idx = Math.floor(((animTime * 0.18) % 1) * (pts.length - 1));
+      const cur = pts[idx];
+      ctx.fillStyle = "#ef4444"; ctx.shadowColor = "#f87171"; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(cur[0], cur[1], 8.5, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.font = "800 11px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("+", cur[0], cur[1]);
+      ctx.restore();
+    }
+
+    function renderWireFrameFlux(w, h) {
+      const I1 = paramValues.I1, rCm = paramValues.rDist, aCm = paramValues.aWidth, bCm = paramValues.bLen;
+      const wx = w * 0.24, sc = Math.min(w * 0.025, 22), xFrame = wx + rCm * sc, fw = aCm * sc, fh = Math.min(h * 0.56, bCm * 16);
+      const yT = h * 0.5 - fh / 2;
+      drawWireRod3D(wx, h * 0.12, h * 0.88, 12, I1, `I₁=${I1}A`);
+      // Frame with gradient B flux density (⊗ stronger near wire!)
+      ctx.save();
+      const fg = ctx.createLinearGradient(xFrame, 0, xFrame + fw, 0);
+      fg.addColorStop(0, "rgba(56,189,248,0.34)"); fg.addColorStop(1, "rgba(56,189,248,0.06)");
+      ctx.fillStyle = fg; ctx.fillRect(xFrame, yT, fw, fh);
+      ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 4; ctx.strokeRect(xFrame, yT, fw, fh);
+      for (let gx = xFrame + 18; gx < xFrame + fw - 10; gx += 28)
+        for (let gy = yT + 20; gy < yT + fh - 10; gy += 32)
+          draw2DWireDot(gx, gy, -1, 5);
+      // Dimension labels
+      ctx.fillStyle = "#fde68a"; ctx.font = "700 12px Segoe UI, sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(`r = ${rCm} cm`, (wx + xFrame) / 2, yT - 12);
+      ctx.fillText(`a = ${aCm} cm`, xFrame + fw / 2, yT - 12);
+      ctx.fillText(`b = ${bCm} cm`, xFrame + fw + 34, h * 0.5);
+      ctx.restore();
+    }
+
+    function renderRotatingCoil(w, h) {
+      const cx = w * 0.36, cy = h * 0.5, om = paramValues.omega, ang = animTime * om;
+      // Uniform B field arrows
+      ctx.save();
+      for (let i = -2; i <= 2; i++) {
+        const y = cy + i * 48;
+        ctx.strokeStyle = "rgba(56,189,248,0.35)"; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(cx - 150, y); ctx.lineTo(cx + 150, y); ctx.stroke();
+        drawArrowHead(cx + 146, y, 0, 5.5, "#7dd3fc");
+      }
+      // Rotating rectangular coil projected
+      const cw = 90 * Math.cos(ang), ch = 105, sk = 22 * Math.sin(ang);
+      ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(cx - cw, cy - ch - sk); ctx.lineTo(cx + cw, cy - ch + sk);
+      ctx.lineTo(cx + cw, cy + ch + sk); ctx.lineTo(cx - cw, cy + ch - sk); ctx.closePath(); ctx.stroke();
+      // Normal vector n
+      const nx = Math.cos(ang) * 70, ny = Math.sin(ang) * 28;
+      ctx.strokeStyle = "#34d399"; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + nx, cy - ny); ctx.stroke();
+      drawArrowHead(cx + nx, cy - ny, Math.atan2(-ny, nx), 6, "#34d399");
+      ctx.restore();
+      // Live Φ(t) and E(t) wave graph inset
+      drawInsetBox(w, h, "Đồ thị Φ(t) & E(t)", (bx, by, bw, bh) => {
+        const gx = bx + 12, gy = by + bh * 0.56, gw = bw - 24, gh = bh * 0.32;
+        ctx.strokeStyle = "#64748b"; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + gw, gy); ctx.stroke();
+        const plotW = (fn, col) => { ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.beginPath(); for (let i = 0; i <= 80; i++) { const t = i / 80 * Math.PI * 2 + ang; const px = gx + (i / 80) * gw, py = gy - fn(t) * gh; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke(); };
+        plotW(Math.cos, "#38bdf8"); plotW(Math.sin, "#fbbf24");
+        ctx.fillStyle = "#7dd3fc"; ctx.font = "600 9.5px Segoe UI, sans-serif"; ctx.fillText("Φ(t)", gx + 18, by + 32);
+        ctx.fillStyle = "#fde68a"; ctx.fillText("E(t)", gx + 54, by + 32);
+      }, 210, 140);
+    }
+
+    function renderMovingRod(w, h) {
+      const yT = h * 0.25, yB = h * 0.75, xL = w * 0.14, xR = w * 0.84;
+      const slide = ((animTime * paramValues.v * 0.16) % 1);
+      const rodX = xL + 40 + slide * (xR - xL - 90);
+      ctx.save();
+      for (let gx = xL + 20; gx < xR; gx += 46) for (let gy = yT + 20; gy < yB; gy += 46) draw2DWireDot(gx, gy, -1, 6);
+      ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(xR, yT); ctx.lineTo(xL, yT); ctx.lineTo(xL, yB); ctx.lineTo(xR, yB); ctx.stroke();
+      ctx.fillStyle = "rgba(56,189,248,0.12)"; ctx.fillRect(xL, yT, rodX - xL, yB - yT);
+      ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(rodX, yT - 14); ctx.lineTo(rodX, yB + 14); ctx.stroke();
+      ctx.strokeStyle = "#34d399"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(rodX + 10, h * 0.5); ctx.lineTo(rodX + 64, h * 0.5); ctx.stroke();
+      drawArrowHead(rodX + 64, h * 0.5, 0, 7, "#34d399");
+      ctx.fillStyle = "#6ee7b7"; ctx.font = "700 13px Segoe UI, sans-serif"; ctx.fillText(`v = ${paramValues.v} m/s`, rodX + 20, h * 0.5 - 12);
+      ctx.fillStyle = "#7dd3fc"; ctx.fillText("⊗ B⃗ vào mặt phẳng", xL + 12, yT - 18);
+      ctx.restore();
+    }
+
+    function renderLCOscillation(w, h) {
+      const L = paramValues.L * 1e-3, C = paramValues.C * 1e-6, R = paramValues.R;
+      const w0 = 1 / Math.sqrt(L * C), beta = R / (2 * L), om = Math.sqrt(Math.max(0.01, w0 * w0 - beta * beta));
+      const tSim = (animTime * 0.0016) % 0.02;
+      const env = Math.exp(-beta * tSim), qNorm = env * Math.cos(om * tSim), iNorm = -env * Math.sin(om * tSim);
+      const cx = w * 0.3, cy = h * 0.52;
+      ctx.save();
+      // Circuit loop
+      ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 4; ctx.strokeRect(cx - 105, cy - 80, 210, 160);
+      // Capacitor on left (energy glow = qNorm^2)
+      ctx.fillStyle = "#060a15"; ctx.fillRect(cx - 118, cy - 18, 26, 36);
+      ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(cx - 125, cy - 14); ctx.lineTo(cx - 85, cy - 14); ctx.moveTo(cx - 125, cy + 14); ctx.lineTo(cx - 85, cy + 14); ctx.stroke();
+      ctx.fillStyle = `rgba(251,191,36,${0.15 + qNorm * qNorm * 0.75})`; ctx.fillRect(cx - 124, cy - 12, 38, 24);
+      // Inductor on right (energy glow = iNorm^2)
+      ctx.fillStyle = "#060a15"; ctx.fillRect(cx + 88, cy - 42, 34, 84);
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3.5; ctx.beginPath();
+      for (let i = 0; i <= 50; i++) { const u = i / 50; const px = cx + 105 + Math.sin(u * 5 * Math.PI * 2) * 14, py = cy - 40 + u * 80; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+      ctx.stroke();
+      ctx.fillStyle = `rgba(56,189,248,${iNorm * iNorm * 0.6})`; ctx.beginPath(); ctx.arc(cx + 105, cy, 34, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fde68a"; ctx.font = "700 12px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText(`W_E (${Math.round(qNorm * qNorm * 100)}%)`, cx - 105, cy + 40);
+      ctx.fillStyle = "#7dd3fc"; ctx.fillText(`W_B (${Math.round(iNorm * iNorm * 100)}%)`, cx + 105, cy + 56);
+      // Right-side damped I(t) waveform
+      const gx = w * 0.52, gy = h * 0.52, gw = w * 0.42, gh = h * 0.28;
+      ctx.strokeStyle = "#64748b"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(gx, gy - gh); ctx.lineTo(gx, gy + gh); ctx.moveTo(gx, gy); ctx.lineTo(gx + gw, gy); ctx.stroke();
+      ctx.strokeStyle = "#c084fc"; ctx.lineWidth = 2.2; ctx.beginPath();
+      for (let i = 0; i <= 140; i++) { const u = i / 140, tt = u * 0.02, y = gy - Math.exp(-beta * tt) * Math.cos(om * tt) * gh * 0.9; i ? ctx.lineTo(gx + u * gw, y) : ctx.moveTo(gx + u * gw, y); }
+      ctx.stroke();
+      const tx = gx + (tSim / 0.02) * gw, ty = gy - qNorm * gh * 0.9;
+      ctx.fillStyle = "#34d399"; ctx.beginPath(); ctx.arc(tx, ty, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#e9d5ff"; ctx.fillText(R > 0 ? "Dao động tắt dần RLC" : "Dao động điều hòa LC", gx + gw / 2, gy - gh - 14);
+      ctx.restore();
+    }
+
+    function renderInfPlane3D(w, h) {
+      const s = paramValues.sigma, isPos = s >= 0, cx = w * 0.48, cy = h * 0.5;
+      const pts = [[cx - 190, cy + 55], [cx - 80, cy - 55], [cx + 210, cy - 55], [cx + 100, cy + 55]];
+      // Field lines below & above
+      if (document.getElementById("chkLines").checked && Math.abs(s) > 0.05) {
+        for (let i = 0; i < 9; i++) {
+          const x = cx - 150 + i * 38;
+          [[-1, cy - 190, cy - 12], [1, cy + 190, cy + 12]].forEach(([side, yOut, yIn]) => {
+            const p = [[x, yIn], [x, yOut]]; const fl = isPos ? p : p.slice().reverse();
+            ctx.save(); ctx.strokeStyle = "rgba(251,191,36,0.85)"; ctx.lineWidth = 1.9; ctx.setLineDash([10, 6]); ctx.lineDashOffset = -animTime * 40 * (isPos ? 1 : -1);
+            ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); ctx.lineTo(p[1][0], p[1][1]); ctx.stroke(); ctx.restore();
+            drawAnimatedComets(Array.from({ length: 18 }, (_, k) => [x, fl[0][1] + (k / 17) * (fl[1][1] - fl[0][1])]), "#fef9c3", "#fbbf24", 1, 0.35);
+          });
+        }
+      }
+      ctx.save();
+      ctx.fillStyle = isPos ? "rgba(239,68,68,0.58)" : "rgba(59,130,246,0.58)";
+      ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.font = "800 18px Segoe UI, sans-serif"; ctx.textAlign = "center";
+      for (let i = -2; i <= 2; i++) ctx.fillText(isPos ? "+" : "−", cx + i * 52, cy + 6);
+      ctx.restore();
+    }
+
+    function renderChargedDisk3D(w, h) {
+      const s = paramValues.sigma, R = paramValues.R, rH = Math.min(paramValues.rHole, R - 0.5), hCm = paramValues.hAxis;
+      const cx = w * 0.48, cy = h * 0.68, rx = R * 26, ry = rx * 0.32, isPos = s >= 0;
+      const ay = cy - hCm * 18;
+      ctx.save();
+      ctx.fillStyle = isPos ? "rgba(239,68,68,0.6)" : "rgba(59,130,246,0.6)";
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+      if (rH > 0.1) {
+        const hx = rH * 26, hy = hx * 0.32;
+        ctx.fillStyle = "#060a15"; ctx.beginPath(); ctx.ellipse(cx, cy, hx, hy, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 1.6; ctx.stroke();
+      }
+      ctx.strokeStyle = "#94a3b8"; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, ay - 65); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = "#34d399"; ctx.beginPath(); ctx.arc(cx, ay, 6, 0, Math.PI * 2); ctx.fill();
+      const eDir = isPos ? -1 : 1;
+      ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, ay); ctx.lineTo(cx, ay + eDir * 56); ctx.stroke();
+      drawArrowHead(cx, ay + eDir * 56, eDir < 0 ? -Math.PI / 2 : Math.PI / 2, 7, "#fbbf24");
+      ctx.fillStyle = "#f8fafc"; ctx.font = "700 12.5px Segoe UI, sans-serif";
+      ctx.fillText(`A (h = ${hCm} cm)`, cx + 16, ay + 4);
+      ctx.fillText(rH > 0.1 ? `Đĩa khoét lỗ (r=${rH}cm, R=${R}cm)` : `Đĩa đặc (R=${R}cm)`, cx - 80, cy + ry + 26);
+      ctx.restore();
+    }
+
+    function renderChargedRing3D(w, h) {
+      const q = paramValues.q1, R = paramValues.R, hCm = paramValues.hAxis, cx = w * 0.48, cy = h * 0.68, rx = R * 26, ry = rx * 0.32, ay = cy - hCm * 20, isPos = q >= 0;
+      ctx.save();
+      ctx.strokeStyle = isPos ? "#ef4444" : "#3b82f6"; ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.strokeStyle = "rgba(251,191,36,0.55)"; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(cx - rx, cy); ctx.lineTo(cx, ay); ctx.lineTo(cx + rx, cy); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = "#34d399"; ctx.beginPath(); ctx.arc(cx, ay, 6, 0, Math.PI * 2); ctx.fill();
+      const eDir = isPos ? -1 : 1;
+      ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, ay); ctx.lineTo(cx, ay + eDir * 58); ctx.stroke();
+      drawArrowHead(cx, ay + eDir * 58, eDir < 0 ? -Math.PI / 2 : Math.PI / 2, 7, "#fbbf24");
+      ctx.fillStyle = "#f8fafc"; ctx.font = "700 12.5px Segoe UI, sans-serif";
+      ctx.fillText(`B (h = ${hCm} cm)`, cx + 16, ay + 4); ctx.restore();
+    }
+
+    function renderFiniteRod3D(w, h) {
+      const q = paramValues.q1, L = paramValues.L, hCm = paramValues.hAxis, cx = w * 0.48, cy = h * 0.72, halfL = L * 16, ay = cy - hCm * 20, isPos = q >= 0;
+      ctx.save();
+      ctx.strokeStyle = isPos ? "#ef4444" : "#3b82f6"; ctx.lineWidth = 12; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(cx - halfL, cy); ctx.lineTo(cx + halfL, cy); ctx.stroke();
+      ctx.strokeStyle = "rgba(148,163,184,0.65)"; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, ay); ctx.moveTo(cx - halfL, cy); ctx.lineTo(cx, ay); ctx.lineTo(cx + halfL, cy); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = "#34d399"; ctx.beginPath(); ctx.arc(cx, ay, 6, 0, Math.PI * 2); ctx.fill();
+      const eDir = isPos ? -1 : 1;
+      ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, ay); ctx.lineTo(cx, ay + eDir * 56); ctx.stroke();
+      drawArrowHead(cx, ay + eDir * 56, eDir < 0 ? -Math.PI / 2 : Math.PI / 2, 7, "#fbbf24");
+      ctx.fillStyle = "#f8fafc"; ctx.font = "700 12px Segoe UI, sans-serif";
+      ctx.fillText(`A (h = ${hCm} cm)`, cx + 16, ay + 4);
+      ctx.fillText(`L = ${L} cm`, cx - 26, cy + 28); ctx.restore();
+    }
+
+    function renderSphere3D(w, h) {
+      const Q = paramValues.Q, R = paramValues.R, rRef = paramValues.rRef, nL = Math.round(paramValues.density);
+      const cx = w * 0.45, cy = h * 0.51, sc = Math.min(w, h) * 0.044, rPx = R * sc, isPos = Q >= 0;
+      if (document.getElementById("chkLines").checked && Math.abs(Q) > 0.05) {
+        for (let i = 0; i < nL; i++) {
+          const a = (i / nL) * Math.PI * 2, maxR = Math.max(w, h) * 0.58;
+          const pts = Array.from({ length: 26 }, (_, s) => { const rr = rPx + (s / 25) * (maxR - rPx); return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]; });
+          const fl = isPos ? pts : pts.slice().reverse();
+          ctx.save(); ctx.strokeStyle = "rgba(251,191,36,0.82)"; ctx.lineWidth = 1.7; ctx.setLineDash([10, 6]); ctx.lineDashOffset = -animTime * 40 * (isPos ? 1 : -1); ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.restore();
+          drawAnimatedComets(fl, "#fef9c3", "#fbbf24", 2, 0.25);
+        }
+      }
+      ctx.save();
+      const g = ctx.createRadialGradient(cx - rPx * 0.3, cy - rPx * 0.3, rPx * 0.08, cx, cy, rPx);
+      g.addColorStop(0, isPos ? "rgba(254,202,202,0.45)" : "rgba(191,219,254,0.45)");
+      g.addColorStop(1, isPos ? (solidMode ? "rgba(127,29,29,0.84)" : "rgba(220,38,38,0.5)") : (solidMode ? "rgba(30,58,138,0.84)" : "rgba(37,99,235,0.5)"));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, rPx, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = solidMode ? 2 : 3.2; ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,0.28)"; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.ellipse(cx, cy, rPx, rPx * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = solidMode ? "#fff" : "#6ee7b7"; ctx.font = "800 14px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      if (!solidMode) ctx.fillText("E = 0", cx, cy);
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; ctx.fillStyle = "#fff"; ctx.fillText(isPos ? "+" : "−", cx + Math.cos(a) * (rPx - 10), cy + Math.sin(a) * (rPx - 10)); }
+      if (document.getElementById("chkExtra").checked) { ctx.strokeStyle = "#34d399"; ctx.lineWidth = 2; ctx.setLineDash([7, 5]); ctx.beginPath(); ctx.arc(cx, cy, rRef * sc, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+      ctx.restore();
+      drawProfileGraphInset(w, h, solidMode ? "E(r) Cầu đặc" : "E(r) Cầu rỗng", R, rRef, solidMode, 2, "#fbbf24", "E");
+    }
+
+    function renderCylinder3D(w, h) {
+      const lam = paramValues.lam, R = paramValues.R, rRef = paramValues.rRef, cx = w * 0.43, cy = h * 0.52, rPx = R * Math.min(h * 0.044, 21), len = Math.min(w * 0.52, 390), xL = cx - len / 2, xR = cx + len / 2, isPos = lam >= 0;
+      if (document.getElementById("chkLines").checked && Math.abs(lam) > 0.05) {
+        for (let i = 0; i < 9; i++) {
+          const x = xL + 22 + (i / 8) * (len - 44);
+          [-1, 1].forEach((side) => {
+            const pts = Array.from({ length: 20 }, (_, s) => [x, cy + side * (rPx + (s / 19) * 120)]);
+            const fl = isPos ? pts : pts.slice().reverse();
+            ctx.save(); ctx.strokeStyle = "rgba(251,191,36,0.85)"; ctx.lineWidth = 1.8; ctx.setLineDash([10, 6]); ctx.lineDashOffset = -animTime * 42 * (isPos ? 1 : -1); ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.restore();
+            drawAnimatedComets(fl, "#fef9c3", "#fbbf24", 1, 0.28);
+          });
+        }
+      }
+      ctx.save();
+      const g = ctx.createLinearGradient(0, cy - rPx, 0, cy + rPx);
+      g.addColorStop(0, isPos ? "rgba(254,202,202,0.7)" : "rgba(191,219,254,0.7)"); g.addColorStop(0.5, isPos ? "rgba(220,38,38,0.28)" : "rgba(37,99,235,0.28)"); g.addColorStop(1, isPos ? "rgba(127,29,29,0.82)" : "rgba(30,58,138,0.82)");
+      ctx.fillStyle = g; ctx.fillRect(xL, cy - rPx, len, rPx * 2);
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.8; ctx.strokeRect(xL, cy - rPx, len, rPx * 2);
+      if (!solidMode) { ctx.fillStyle = "#6ee7b7"; ctx.font = "800 17px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText("E = 0 (trong vỏ trụ)", cx, cy + 5); }
+      if (document.getElementById("chkExtra").checked) { const gf = rRef * Math.min(h * 0.044, 21); ctx.strokeStyle = "#34d399"; ctx.lineWidth = 2; ctx.setLineDash([7, 5]); ctx.strokeRect(xL + 26, cy - gf, len - 52, gf * 2); ctx.setLineDash([]); }
+      ctx.restore();
+      drawProfileGraphInset(w, h, solidMode ? "E(r) Trụ đặc" : "E(r) Trụ rỗng", R, rRef, solidMode, 1, "#fbbf24", "E");
+    }
+
+    function renderConcentricCap(w, h, isCyl) {
+      const r1 = paramValues.R1 * 24, r2 = Math.max(paramValues.R2 * 24, r1 + 32), cx = w * 0.48, cy = h * 0.5;
+      ctx.save();
+      ctx.strokeStyle = "#3b82f6"; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, cy, r2, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "rgba(251,191,36,0.12)"; ctx.beginPath(); ctx.arc(cx, cy, r2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#060a15"; ctx.beginPath(); ctx.arc(cx, cy, r1, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, cy, r1, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const pts = Array.from({ length: 18 }, (_, s) => { const rr = r1 + (s / 17) * (r2 - r1); return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]; });
+        ctx.strokeStyle = "rgba(251,191,36,0.85)"; ctx.lineWidth = 1.7; ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+        drawAnimatedComets(pts, "#fef9c3", "#fbbf24", 1, 0.35);
+      }
+      // Animated electron moving from outer toward inner (attracted to + inner!)
+      const f = (animTime * 0.35) % 1, er = r2 - 8 - f * (r2 - r1 - 16);
+      ctx.fillStyle = "#38bdf8"; ctx.beginPath(); ctx.arc(cx + er * 0.707, cy - er * 0.707, 6.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.font = "800 10px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("e⁻", cx + er * 0.707, cy - er * 0.707);
+      ctx.fillStyle = "#6ee7b7"; ctx.font = "700 13px Segoe UI, sans-serif"; ctx.fillText("E = 0", cx, cy);
+      ctx.fillStyle = "#cbd5e1"; ctx.font = "600 11.5px Segoe UI, sans-serif";
+      ctx.fillText(isCyl ? "Mặt cắt tụ trụ đồng trục (R₁, R₂)" : "Mặt cắt tụ cầu đồng tâm (R₁, R₂)", cx, cy + r2 + 22);
+      ctx.restore();
+    }
+
+    function renderCapacitor3D(w, h) {
+      const U = paramValues.U, topPos = U >= 0, plateW = Math.min(w * 0.56, 400), gap = Math.min(h * 0.36, 170) * (paramValues.d / 8);
+      const dP = Math.min(paramValues.dDielec, paramValues.d), cx = w * 0.48, cy = h * 0.52, xL = cx - plateW / 2, yT = cy - gap / 2, yB = cy + gap / 2;
+      if (dP > 0.1) {
+        const dpPx = (dP / paramValues.d) * gap;
+        ctx.save(); ctx.fillStyle = "rgba(192,132,252,0.28)"; ctx.strokeStyle = "#c084fc"; ctx.lineWidth = 1.6;
+        ctx.fillRect(xL, cy - dpPx / 2, plateW, dpPx); ctx.strokeRect(xL, cy - dpPx / 2, plateW, dpPx);
+        ctx.fillStyle = "#e9d5ff"; ctx.font = "700 12px Segoe UI, sans-serif"; ctx.textAlign = "center";
+        ctx.fillText(`Tấm điện môi ε = ${paramValues.eps}, d' = ${dP} cm`, cx, cy + 4); ctx.restore();
+      }
+      if (document.getElementById("chkLines").checked && Math.abs(U) > 1) {
+        for (let i = 0; i < 9; i++) {
+          const x = xL + 20 + (i / 8) * (plateW - 40);
+          const pts = Array.from({ length: 20 }, (_, s) => [x, yT + (s / 19) * gap]);
+          const fl = topPos ? pts : pts.slice().reverse();
+          ctx.save(); ctx.strokeStyle = "rgba(251,191,36,0.8)"; ctx.lineWidth = 1.9; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -animTime * 40 * (topPos ? 1 : -1); ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.restore();
+          drawAnimatedComets(fl, "#fef9c3", "#fbbf24", 1, 0.35);
+        }
+      }
+      ctx.save();
+      [[yT - 12, topPos], [yB, !topPos]].forEach(([y, pos]) => {
+        ctx.fillStyle = pos ? "#ef4444" : "#3b82f6"; ctx.fillRect(xL, y, plateW, 12); ctx.strokeStyle = "#fff"; ctx.strokeRect(xL, y, plateW, 12);
+        ctx.fillStyle = "#fff"; ctx.font = "800 13px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        for (let i = 0; i < 8; i++) ctx.fillText(pos ? "+" : "−", xL + 22 + (i / 7) * (plateW - 44), y + 6.5);
+      });
+      ctx.restore();
+    }
+
+    function renderStreamlineScene(w, h) {
+      if (linesDirty) rebuildStreamlines();
+      drawEquipotentials(w, h);
+      const isMag = activeCategory === "mag";
+      if (document.getElementById("chkLines").checked) {
+        cachedLines.forEach((pts) => {
+          const sp = pts.map(([x, y]) => worldToScreen(x, y, w, h));
+          ctx.save(); ctx.strokeStyle = isMag ? "rgba(56,189,248,0.82)" : "rgba(251,191,36,0.85)"; ctx.lineWidth = 1.75; ctx.setLineDash([11, 7]); ctx.lineDashOffset = -animTime * 38;
+          ctx.beginPath(); sp.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.restore();
+          drawAnimatedComets(sp, isMag ? "#e0f2fe" : "#fef9c3", isMag ? "#38bdf8" : "#fbbf24", sp.length > 130 ? 3 : 2, 0.24);
+        });
+      }
+      if (activePresetId === "bar_magnet") {
+        const hl = paramValues.length / 2, [x0, y0] = worldToScreen(-hl, 1.45, w, h), [x1, y1] = worldToScreen(hl, -1.45, w, h), mid = (x0 + x1) / 2, lN = magnetFlip > 0;
+        ctx.save(); ctx.fillStyle = lN ? "#dc2626" : "#2563eb"; ctx.fillRect(x0, y0, mid - x0, y1 - y0); ctx.fillStyle = lN ? "#2563eb" : "#dc2626"; ctx.fillRect(mid, y0, x1 - mid, y1 - y0);
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.8; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.fillStyle = "#fff"; ctx.font = "800 22px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(lN ? "N" : "S", (x0 + mid) / 2, (y0 + y1) / 2); ctx.fillText(lN ? "S" : "N", (mid + x1) / 2, (y0 + y1) / 2); ctx.restore();
+      } else if (activePresetId === "point_charge") {
+        draw3DSphereCharge(0, 0, paramValues.q1, `q = ${paramValues.q1} μC`, w, h);
+      } else if (activePresetId === "charge_system") {
+        systemCharges.forEach((c, idx) => {
+          if (idx === selectedChargeIdx) { const [sx, sy] = worldToScreen(c.x, c.y, w, h); ctx.save(); ctx.strokeStyle = "#34d399"; ctx.lineWidth = 2.4; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.arc(sx, sy, 26, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+          draw3DSphereCharge(c.x, c.y, c.q, `q${idx + 1}=${c.q > 0 ? "+" : ""}${c.q}μC`, w, h);
+        });
+      } else {
+        draw3DSphereCharge(-paramValues.d / 2, 0, paramValues.q1, `q₁=${paramValues.q1}μC`, w, h);
+        draw3DSphereCharge(paramValues.d / 2, 0, paramValues.q2, `q₂=${paramValues.q2}μC`, w, h);
+      }
+    }
+
+    function render(now) {
+      const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
+      if (playing) animTime += dt * animSpeed;
+      const dpr = window.devicePixelRatio || 1, rect = canvas.getBoundingClientRect();
+      const tw = Math.round(rect.width * dpr), th = Math.round(rect.height * dpr);
+      if (canvas.width !== tw || canvas.height !== th) { canvas.width = tw; canvas.height = th; }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const w = rect.width, h = rect.height;
+      drawBackgroundGrid(w, h);
+      const map = {
+        wire: () => renderWire3D(w, h), finite_wire: () => renderFiniteWire3D(w, h),
+        solid_wire: () => renderSolidWire3D(w, h), solenoid: () => renderSolenoid3D(w, h),
+        loop: () => renderLoop3D(w, h), two_wires: () => renderTwoWires3D(w, h),
+        lorentz_helix: () => renderLorentzHelix(w, h), wire_frame_flux: () => renderWireFrameFlux(w, h),
+        rotating_coil: () => renderRotatingCoil(w, h), moving_rod: () => renderMovingRod(w, h),
+        lc_oscillation: () => renderLCOscillation(w, h), inf_plane: () => renderInfPlane3D(w, h),
+        charged_disk: () => renderChargedDisk3D(w, h), charged_ring: () => renderChargedRing3D(w, h),
+        finite_rod: () => renderFiniteRod3D(w, h), sphere: () => renderSphere3D(w, h),
+        cylinder: () => renderCylinder3D(w, h), concentric_spheres: () => renderConcentricCap(w, h, false),
+        concentric_cylinders: () => renderConcentricCap(w, h, true), capacitor: () => renderCapacitor3D(w, h),
+      };
+      (map[activePresetId] || (() => renderStreamlineScene(w, h)))();
+      if (probe) {
+        const f = evalField(probe.x, probe.y), mag = Math.hypot(f.fx, f.fy);
+        document.getElementById("probeReadout").textContent = activeCategory === "mag"
+          ? `(${probe.x.toFixed(1)}, ${probe.y.toFixed(1)}) cm | |B| = ${fmtSI(mag, "T")}`
+          : `(${probe.x.toFixed(1)}, ${probe.y.toFixed(1)}) cm | |E| = ${fmtSI(mag, "V/m")} | V = ${fmtSI(f.pot || 0, "V")}`;
+      }
+      requestAnimationFrame(render);
+    }
+
+    // ================== ACTIVE FORMULA SIDE PANEL ==================
+    function renderActiveFormulas() {
+      const id = activePresetId, pv = paramValues;
+      let items = [];
+      if (id === "wire") items = [{ name: "Dây dẫn thẳng vô hạn (Ch.IV)", math: `<i>B</i> = ${F("μ₀|<i>I</i>|", "2π<i>r</i>")}`, calc: `r=${pv.rRef}cm, I=${pv.I}A → B = ${fmtSI(MU0 * Math.abs(pv.I) / (2 * Math.PI * pv.rRef * 0.01), "T")}` }];
+      else if (id === "finite_wire") {
+        const rM = pv.rRef * 0.01, y1 = -pv.L / 2 - pv.shift, y2 = pv.L / 2 - pv.shift;
+        const c1 = (-y1) / Math.hypot(pv.rRef, y1), c2 = (-y2) / Math.hypot(pv.rRef, y2);
+        const B = MU0 * Math.abs(pv.I) * Math.abs(c1 - c2) / (4 * Math.PI * rM);
+        items = [{ name: "Dây hữu hạn (Ch.IV)", math: `<i>B</i> = ${F("μ₀<i>I</i>(cosθ₁−cosθ₂)", "4π<i>r</i>")}`, calc: `B = ${fmtSI(B, "T")} | H = ${fmtSI(B / MU0, "A/m")}` }];
+      } else if (id === "solid_wire") {
+        const Rm = pv.R * 0.01, rm = pv.rRef * 0.01;
+        const B = rm < Rm ? MU0 * Math.abs(pv.I) * rm / (2 * Math.PI * Rm * Rm) : MU0 * Math.abs(pv.I) / (2 * Math.PI * rm);
+        items = [{ name: "Dây dẫn trụ đặc (Ch.IV)", math: rm < Rm ? `<i>B</i> = ${F("μ₀<i>Ir</i>", "2π<i>R</i>²")}` : `<i>B</i> = ${F("μ₀<i>I</i>", "2π<i>r</i>")}`, calc: `r=${pv.rRef}cm (${rm < Rm ? "TRONG" : "NGOÀI"}) → B = ${fmtSI(B, "T")}` }];
+      } else if (id === "solenoid") items = [{ name: "Ống dây Solenoid (Ch.IV–V)", math: `<i>B</i> = μ₀<i>nI</i>`, calc: `B = ${fmtSI(MU0 * pv.nTurns * Math.abs(pv.I), "T")}` }];
+      else if (id === "loop") {
+        const Rm = pv.R * 0.01, hm = pv.hAxis * 0.01, B0 = MU0 * Math.abs(pv.I) / (2 * Rm);
+        const Bh = MU0 * Math.abs(pv.I) * Rm * Rm / (2 * Math.pow(Rm * Rm + hm * hm, 1.5));
+        items = [{ name: "Vòng dây tròn (Ch.IV)", math: `<i>B</i>₀=${F("μ₀<i>I</i>", "2<i>R</i>")} ; <i>B</i>(<i>h</i>)=${F("μ₀<i>IR</i>²", "2(<i>R</i>²+<i>h</i>²)<sup>3/2</sup>")}`, calc: `B₀ = ${fmtSI(B0, "T")} | B(${pv.hAxis}cm) = ${fmtSI(Bh, "T")}` }];
+      } else if (id === "two_wires") items = [{ name: "2 dây song song (Ch.IV)", math: `${F("<i>F</i>", "<i>L</i>")} = ${F("μ₀|<i>I</i>₁<i>I</i>₂|", "2π<i>d</i>")}`, calc: `F/L = ${fmtSI(MU0 * Math.abs(pv.I1 * pv.I2) / (2 * Math.PI * pv.d * 0.01), "N/m")}` }];
+      else if (id === "lorentz_helix") {
+        const B = pv.B * 1e-3, v = pv.v * 1e6, ar = pv.alpha * Math.PI / 180;
+        const R = M_ELECTRON * v * Math.sin(ar) / (E_CHARGE * B);
+        const T = 2 * Math.PI * M_ELECTRON / (E_CHARGE * B);
+        const h = v * Math.cos(ar) * T;
+        items = [{ name: "Quỹ đạo xoắn ốc electron (Ch.IV)", math: `<i>R</i>=${F("<i>mv</i>sinα", "<i>eB</i>")} ; <i>h</i>=${F("2π<i>mv</i>cosα", "<i>eB</i>")}`, calc: `R=${fmtSI(R, "m")} | h=${fmtSI(h, "m")} | T=${fmtSI(T, "s")}` }];
+      } else if (id === "wire_frame_flux") {
+        const Phi = MU0 * pv.I1 * (pv.bLen * 0.01) / (2 * Math.PI) * Math.log((pv.rDist + pv.aWidth) / pv.rDist);
+        items = [{ name: "Từ thông qua khung a×b (Ch.IV)", math: `Φ = ${F("μ₀<i>I</i>₁<i>b</i>", "2π")}ln(${F("<i>r</i>+<i>a</i>", "<i>r</i>")})`, calc: `Φ = ${fmtSI(Phi, "Wb")}` }];
+      } else if (id === "rotating_coil") {
+        const B = pv.B * 1e-3, S = pv.S * 1e-4;
+        items = [{ name: "Khung quay trong từ trường (Ch.V)", math: `Φ₀=<i>BS</i> ; <i>E</i>₀=<i>BS</i>ω`, calc: `Φ₀=${fmtSI(B * S, "Wb")} | E₀=${fmtSI(B * S * pv.omega, "V")}` }];
+      } else if (id === "moving_rod") items = [{ name: "Thanh trượt cắt từ trường (Ch.V)", math: `<i>E</i><sub>c</sub> = <i>Blv</i>`, calc: `E_c = ${fmtSI(pv.B * 1e-3 * pv.lLen * 0.01 * pv.v, "V")}` }];
+      else if (id === "lc_oscillation") {
+        const L = pv.L * 1e-3, C = pv.C * 1e-6, w0 = 1 / Math.sqrt(L * C), beta = pv.R / (2 * L), om = Math.sqrt(Math.max(0, w0 * w0 - beta * beta));
+        items = [{ name: "Mạch dao động LC/RLC (Ch.VII)", math: `ω₀=${F("1", "√(<i>LC</i>)")} ; β=${F("<i>R</i>", "2<i>L</i>")}`, calc: `ω₀=${w0.toFixed(1)} rad/s | β=${beta.toFixed(1)} s⁻¹ | ω=${om.toFixed(1)} rad/s` }];
+      } else if (id === "inf_plane") items = [{ name: "Mặt phẳng mang điện đều (Ch.I)", math: `<i>E</i> = ${F("σ", "2ε₀ε")}`, calc: `E = ${fmtSI(Math.abs(pv.sigma) * 1e-6 / (2 * EPS0 * pv.eps), "V/m")}` }];
+      else if (id === "charged_disk") {
+        const s = Math.abs(pv.sigma) * 1e-6, hm = pv.hAxis * 0.01, Rm = pv.R * 0.01, rh = Math.min(pv.rHole, pv.R - 0.5) * 0.01;
+        const E = (s / (2 * EPS0)) * (hm / Math.hypot(hm, rh) - hm / Math.hypot(hm, Rm));
+        items = [{ name: rh > 0 ? "Đĩa tròn khoét lỗ r (Ch.I)" : "Đĩa tròn đặc (Ch.I)", math: rh > 0 ? `<i>E</i>=${F("σ", "2ε₀")}(${F("<i>h</i>", "√(<i>h</i>²+<i>r</i>²)")}−${F("<i>h</i>", "√(<i>h</i>²+<i>R</i>²)")})` : `<i>E</i>=${F("σ", "2ε₀")}(1−${F("1", "√(1+<i>R</i>²/<i>h</i>²)")})`, calc: `E(${pv.hAxis}cm) = ${fmtSI(E, "V/m")}` }];
+      } else if (id === "charged_ring") {
+        const hm = pv.hAxis * 0.01, Rm = pv.R * 0.01, q = Math.abs(pv.q1) * 1e-6;
+        items = [{ name: "Vòng dây tích điện (Ch.I)", math: `<i>E</i> = ${F("<i>qh</i>", "4πε₀(<i>R</i>²+<i>h</i>²)<sup>3/2</sup>")}`, calc: `E = ${fmtSI(q * hm / (4 * Math.PI * EPS0 * Math.pow(Rm * Rm + hm * hm, 1.5)), "V/m")}` }];
+      } else if (id === "finite_rod") {
+        const hm = pv.hAxis * 0.01, Rm = Math.hypot(pv.hAxis, pv.L / 2) * 0.01, q = Math.abs(pv.q1) * 1e-6;
+        items = [{ name: "Thanh kim loại hữu hạn (Ch.I)", math: `<i>E</i> = ${F("<i>q</i>", "4πε₀<i>hR</i>")}`, calc: `R=${(Rm * 100).toFixed(2)}cm → E = ${fmtSI(q / (4 * Math.PI * EPS0 * hm * Rm), "V/m")}` }];
+      } else if (id === "concentric_spheres") {
+        const r1 = pv.R1 * 0.01, r2 = Math.max(pv.R2 * 0.01, r1 + 0.005);
+        const C = 4 * Math.PI * EPS0 * pv.eps * r1 * r2 / (r2 - r1);
+        items = [{ name: "Tụ cầu 2 mặt (Ch.II)", math: `<i>C</i> = ${F("4πε₀ε<i>R</i>₁<i>R</i>₂", "<i>R</i>₂−<i>R</i>₁")}`, calc: `C = ${fmtSI(C, "F")} | Q = ${fmtSI(C * pv.U, "C")}` }];
+      } else if (id === "concentric_cylinders") {
+        const r1 = pv.R1 * 0.01, r2 = Math.max(pv.R2 * 0.01, r1 + 0.005);
+        const C = 2 * Math.PI * EPS0 * pv.eps * 1.0 / Math.log(r2 / r1);
+        items = [{ name: "Tụ trụ (h = 1 m, Ch.II)", math: `<i>C</i> = ${F("2πε₀ε<i>h</i>", "ln(<i>R</i>₂/<i>R</i>₁)")}`, calc: `C/h = ${fmtSI(C, "F/m")} | U=${pv.U}V` }];
+      } else if (id === "capacitor") {
+        const dm = pv.d * 0.01, dpm = Math.min(pv.dDielec, pv.d) * 0.01;
+        const Cp = EPS0 * pv.eps * 0.01 / (pv.eps * dm + (1 - pv.eps) * dpm);
+        items = [{ name: "Tụ phẳng có tấm điện môi (Ch.III)", math: `<i>C</i>′ = ${F("ε₀ε<i>S</i>", "ε<i>d</i>+(1−ε)<i>d</i>′")}`, calc: `S=100cm² → C' = ${fmtSI(Cp, "F")}` }];
+      } else if (id === "sphere") {
+        const Rm = pv.R * 0.01, rm = pv.rRef * 0.01, Q = Math.abs(pv.Q) * 1e-6;
+        const E = rm < Rm ? (solidMode ? K_COULOMB * Q * rm / (Rm ** 3) : 0) : K_COULOMB * Q / (rm ** 2);
+        items = [{ name: solidMode ? "Quả cầu đặc (Ch.I)" : "Vỏ cầu rỗng (Ch.I)", math: rm < Rm ? (solidMode ? `<i>E</i>=${F("<i>kQr</i>", "<i>R</i>³")}` : `<i>E</i> = 0`) : `<i>E</i>=${F("<i>kQ</i>", "<i>r</i>²")}`, calc: `r=${pv.rRef}cm → E = ${fmtSI(E, "V/m")}` }];
+      } else if (id === "cylinder") {
+        const Rm = pv.R * 0.01, rm = pv.rRef * 0.01, lam = Math.abs(pv.lam) * 1e-6;
+        const E = rm < Rm ? (solidMode ? lam * rm / (2 * Math.PI * EPS0 * Rm * Rm) : 0) : lam / (2 * Math.PI * EPS0 * rm);
+        items = [{ name: solidMode ? "Trụ đặc (Ch.I)" : "Vỏ trụ rỗng (Ch.I)", math: rm < Rm ? (solidMode ? `<i>E</i>=${F("λ<i>r</i>", "2πε₀<i>R</i>²")}` : `<i>E</i> = 0`) : `<i>E</i>=${F("λ", "2πε₀<i>r</i>")}`, calc: `r=${pv.rRef}cm → E = ${fmtSI(E, "V/m")}` }];
+      } else if (id === "charge_system") {
+        const qS = systemCharges.reduce((a, c) => a + c.q, 0), sel = systemCharges[selectedChargeIdx];
+        items = [{ name: "Hệ điện tích điểm (Ch.I)", math: `${V("E")} = ∑<i>k</i>${F("<i>q</i><sub>i</sub>", "<i>r</i><sub>i</sub>²")}<i>r̂</i><sub>i</sub>`, calc: `${systemCharges.length} điểm | Tổng Q = ${qS.toFixed(1)} μC | Chọn q${selectedChargeIdx + 1}(${sel.x.toFixed(1)}, ${sel.y.toFixed(1)})` }];
+      } else if (id === "bar_magnet") items = [{ name: "Nam châm thẳng (lưỡng cực từ)", math: `<i>B</i> = ${F("μ₀", "4π")}${F("<i>M</i>", "<i>r</i>³")}√(1+3cos²θ)`, calc: `Trên trục r=10cm → B ≈ ${fmtSI(MU0 / (4 * Math.PI) * 2 * pv.strength / 0.001, "T")}` }];
+      else if (id === "point_charge") items = [{ name: "Điện tích điểm (Ch.I)", math: `<i>E</i> = ${F("<i>k</i>|<i>q</i>|", "<i>r</i>²")}`, calc: `r=${pv.rRef}cm → E = ${fmtSI(K_COULOMB * Math.abs(pv.q1) * 1e-6 / ((pv.rRef * 0.01) ** 2), "V/m")}` }];
+      else items = [{ name: "Lực Coulomb (Ch.I)", math: `<i>F</i> = ${F("<i>k</i>|<i>q</i>₁<i>q</i>₂|", "<i>d</i>²")}`, calc: `F = ${fmtSI(K_COULOMB * Math.abs(pv.q1 * pv.q2) * 1e-12 / ((pv.d * 0.01) ** 2), "N")}` }];
+      document.getElementById("activeFormulas").innerHTML = items.map((c) => `
+        <div class="active-formula-box">
+          <div class="f-name">${c.name}</div>
+          <div class="math">${c.math}</div>
+          <div class="calc-value">${c.calc}</div>
+        </div>`).join("");
+    }
+
+    // ================== UI RENDERERS ==================
+    function renderPresetBar() {
+      const bar = document.getElementById("presetBar");
+      bar.innerHTML = PRESETS.filter((p) => p.cat === activeCategory)
+        .map((p) => `<button class="preset-btn ${p.cat === "elec" ? "elec-mode" : ""} ${p.id === activePresetId ? "active" : ""}" data-id="${p.id}">${p.name}</button>`).join("");
+      bar.querySelectorAll(".preset-btn").forEach((b) => b.addEventListener("click", () => selectPreset(b.dataset.id)));
+    }
+
+    function renderControls() {
+      const preset = getPreset();
+      let html = preset.params.map((p) => `
+        <div class="control-group">
+          <div class="control-label"><span>${p.label}</span><span class="val" id="val_${p.key}">${paramValues[p.key]} ${p.unit}</span></div>
+          <input type="range" id="inp_${p.key}" min="${p.min}" max="${p.max}" step="${p.step}" value="${paramValues[p.key]}" />
+        </div>`).join("");
+      if (activePresetId === "charge_system") {
+        const sel = systemCharges[selectedChargeIdx] || systemCharges[0];
+        html += `<div class="control-group" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
+          <div class="control-label"><span>Chọn q${selectedChargeIdx + 1} (${sel.x.toFixed(1)}, ${sel.y.toFixed(1)})</span><span class="val" id="val_selQ">${sel.q} μC</span></div>
+          <input type="range" id="inp_selQ" min="-10" max="10" step="0.5" value="${sel.q}" />
+          <div class="btn-row"><button class="small-btn" id="btnAddPos">+ (+q)</button><button class="small-btn" id="btnAddNeg">+ (−q)</button><button class="small-btn" id="btnDelQ">Xóa q${selectedChargeIdx + 1}</button></div>
+        </div>`;
+      } else if (activePresetId === "sphere" || activePresetId === "cylinder" || activePresetId === "solid_wire") {
+        if (activePresetId !== "solid_wire") {
+          html += `<div class="btn-row"><button class="small-btn ${solidMode ? "primary" : ""}" id="btnSolid">Đặc đều</button><button class="small-btn ${!solidMode ? "primary" : ""}" id="btnHollow">Vỏ rỗng (E=0)</button></div>`;
+        }
+      }
+      document.getElementById("controlsContainer").innerHTML = html;
+      preset.params.forEach((p) => {
+        document.getElementById(`inp_${p.key}`).addEventListener("input", (e) => {
+          paramValues[p.key] = parseFloat(e.target.value);
+          document.getElementById(`val_${p.key}`).textContent = `${paramValues[p.key]} ${p.unit}`;
+          linesDirty = true; renderActiveFormulas();
+        });
+      });
+      if (activePresetId === "charge_system") {
+        document.getElementById("inp_selQ").addEventListener("input", (e) => {
+          systemCharges[selectedChargeIdx].q = parseFloat(e.target.value);
+          document.getElementById("val_selQ").textContent = `${systemCharges[selectedChargeIdx].q} μC`;
+          linesDirty = true; renderActiveFormulas();
+        });
+        document.getElementById("btnAddPos").addEventListener("click", () => { if (systemCharges.length < 10) { systemCharges.push({ x: Math.cos(systemCharges.length * 1.3) * 5, y: Math.sin(systemCharges.length * 1.3) * 4, q: 4 }); selectedChargeIdx = systemCharges.length - 1; linesDirty = true; renderControls(); renderActiveFormulas(); } });
+        document.getElementById("btnAddNeg").addEventListener("click", () => { if (systemCharges.length < 10) { systemCharges.push({ x: Math.cos(systemCharges.length * 1.3 + 0.6) * 5, y: Math.sin(systemCharges.length * 1.3 + 0.6) * 4, q: -4 }); selectedChargeIdx = systemCharges.length - 1; linesDirty = true; renderControls(); renderActiveFormulas(); } });
+        document.getElementById("btnDelQ").addEventListener("click", () => { if (systemCharges.length > 1) { systemCharges.splice(selectedChargeIdx, 1); selectedChargeIdx = Math.max(0, selectedChargeIdx - 1); linesDirty = true; renderControls(); renderActiveFormulas(); } });
+      } else if (activePresetId === "sphere" || activePresetId === "cylinder") {
+        document.getElementById("btnSolid").addEventListener("click", () => { solidMode = true; renderControls(); renderActiveFormulas(); });
+        document.getElementById("btnHollow").addEventListener("click", () => { solidMode = false; renderControls(); renderActiveFormulas(); });
+      }
+      document.getElementById("wrapEquip").classList.toggle("hidden", !["point_charge", "dipole", "same_charges", "charge_system"].includes(activePresetId));
+      document.getElementById("badgeCategory").textContent = activeCategory === "mag" ? "TỪ TRƯỜNG (Ch.IV–VII)" : "TĨNH ĐIỆN (Ch.I–III)";
+      document.getElementById("badgeCategory").style.color = activeCategory === "mag" ? "var(--cyan)" : "var(--amber)";
+      document.getElementById("canvasTitle").textContent = preset.title;
+      document.getElementById("hintBox").textContent = preset.hint;
+      document.getElementById("legendBox").innerHTML = activeCategory === "mag"
+        ? `<span><i class="dot" style="background:#f59e0b"></i>Dây đồng / I</span><span><i class="dot" style="background:#38bdf8"></i>Đường sức B⃗</span><span><i class="dot" style="background:#dc2626"></i>Cực N</span><span><i class="dot" style="background:#2563eb"></i>Cực S</span>`
+        : `<span><i class="dot" style="background:#fbbf24"></i>Đường sức E⃗</span><span><i class="dot" style="background:#ef4444"></i>Điện tích (+)</span><span><i class="dot" style="background:#3b82f6"></i>Điện tích (−)</span><span><i class="dot" style="background:#34d399"></i>Mặt Gauss / Chọn</span>`;
+    }
+
+    function selectPreset(id) {
+      const p = PRESETS.find((x) => x.id === id); if (!p) return;
+      activePresetId = p.id; activeCategory = p.cat; initDefaults(p); linesDirty = true;
+      document.querySelectorAll(".mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.category === activeCategory));
+      renderPresetBar(); renderControls(); renderActiveFormulas();
+    }
+
+    function renderFormulaLibrary() {
+      const items = currentLibTab === "all" ? FORMULA_LIBRARY : FORMULA_LIBRARY.filter((x) => x.cat === currentLibTab);
+      document.getElementById("formulaCount").textContent = `${items.length} công thức có chứng minh`;
+      document.getElementById("formulaGrid").innerHTML = items.map((f, idx) => {
+        const key = `${f.cat}_${f.title}`;
+        const open = expandedProofs.has(key);
+        return `
+          <div class="f-card">
+            <span class="f-card-tag tag-${f.cat}">${f.tag}</span>
+            <h3>${f.title}</h3>
+            <div class="math">${f.html}</div>
+            <div class="units">${f.units}</div>
+            <button class="proof-toggle" data-pkey="${key}">${open ? "▲ Ẩn chứng minh" : "📐 Xem chứng minh"}</button>
+            <div class="proof-box ${open ? "" : "hidden"}">
+              ${f.proof.map((st, si) => `<div class="step"><strong>B${si + 1}:</strong> ${st}</div>`).join("")}
+              ${f.note ? `<div class="proof-note">⚠ ${f.note}</div>` : ""}
+            </div>
+          </div>`;
+      }).join("");
+      document.querySelectorAll(".proof-toggle").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const k = btn.dataset.pkey;
+          if (expandedProofs.has(k)) expandedProofs.delete(k); else expandedProofs.add(k);
+          renderFormulaLibrary();
+        });
+      });
+    }
+
+    // ================== GLOBAL EVENTS ==================
+    document.querySelectorAll(".mode-btn").forEach((b) => b.addEventListener("click", () => { if (b.dataset.category !== activeCategory) selectPreset(PRESETS.find((p) => p.cat === b.dataset.category).id); }));
+    document.getElementById("inpSpeed").addEventListener("input", (e) => { animSpeed = parseFloat(e.target.value); document.getElementById("valSpeed").textContent = `${animSpeed.toFixed(1)}×`; });
+    document.getElementById("btnPlay").addEventListener("click", () => {
+      playing = !playing;
+      document.getElementById("btnPlay").textContent = playing ? "⏸ Tạm dừng" : "▶ Chạy tiếp";
+      const bg = document.getElementById("liveBadge"); bg.classList.toggle("paused", !playing);
+      bg.innerHTML = `<span class="live-dot"></span>${playing ? "ANIMATION" : "TẠM DỪNG"}`;
+    });
+    document.getElementById("btnFlip").addEventListener("click", () => {
+      const pv = paramValues;
+      ["I", "I1", "I2", "q1", "q2", "U", "Q", "lam", "sigma"].forEach((k) => { if (k in pv) pv[k] = -pv[k]; });
+      if (activePresetId === "charge_system") systemCharges.forEach((c) => (c.q = -c.q));
+      if (activePresetId === "bar_magnet") magnetFlip = -magnetFlip;
+      linesDirty = true; renderControls(); renderActiveFormulas();
+    });
+    document.getElementById("btnReset").addEventListener("click", () => {
+      magnetFlip = 1; solidMode = true; initDefaults(getPreset()); linesDirty = true; renderControls(); renderActiveFormulas();
+    });
+    document.getElementById("btnExpandAll").addEventListener("click", () => { FORMULA_LIBRARY.forEach((f) => expandedProofs.add(`${f.cat}_${f.title}`)); renderFormulaLibrary(); });
+    document.getElementById("btnCollapseAll").addEventListener("click", () => { expandedProofs.clear(); renderFormulaLibrary(); });
+    document.querySelectorAll(".lib-tab").forEach((t) => t.addEventListener("click", () => {
+      document.querySelectorAll(".lib-tab").forEach((x) => x.classList.remove("active")); t.classList.add("active");
+      currentLibTab = t.dataset.tab; renderFormulaLibrary();
+    }));
+
+    canvas.addEventListener("mousedown", (e) => {
+      if (activePresetId !== "charge_system" || e.button !== 0) return;
+      const r = canvas.getBoundingClientRect(), [wx, wy] = screenToWorld(e.clientX - r.left, e.clientY - r.top, r.width, r.height);
+      let hit = -1, best = 1.6;
+      systemCharges.forEach((c, idx) => { const dist = Math.hypot(wx - c.x, wy - c.y); if (dist < best) { best = dist; hit = idx; } });
+      if (hit >= 0) { selectedChargeIdx = hit; draggingChargeIdx = hit; renderControls(); renderActiveFormulas(); }
+    });
+    canvas.addEventListener("contextmenu", (e) => {
+      if (activePresetId !== "charge_system") return; e.preventDefault();
+      if (systemCharges.length <= 1) return;
+      const r = canvas.getBoundingClientRect(), [wx, wy] = screenToWorld(e.clientX - r.left, e.clientY - r.top, r.width, r.height);
+      const hit = systemCharges.findIndex((c) => Math.hypot(wx - c.x, wy - c.y) < 1.6);
+      if (hit >= 0) { systemCharges.splice(hit, 1); selectedChargeIdx = Math.max(0, Math.min(selectedChargeIdx, systemCharges.length - 1)); linesDirty = true; renderControls(); renderActiveFormulas(); }
+    });
+    window.addEventListener("mouseup", () => { draggingChargeIdx = -1; });
+    canvas.addEventListener("mousemove", (e) => {
+      const r = canvas.getBoundingClientRect(), [wx, wy] = screenToWorld(e.clientX - r.left, e.clientY - r.top, r.width, r.height);
+      probe = { x: wx, y: wy };
+      if (draggingChargeIdx >= 0 && activePresetId === "charge_system") {
+        systemCharges[draggingChargeIdx].x = Math.max(-WORLD_X + 1, Math.min(WORLD_X - 1, wx));
+        systemCharges[draggingChargeIdx].y = Math.max(-WORLD_Y + 1, Math.min(WORLD_Y - 1, wy));
+        linesDirty = true; renderActiveFormulas();
+      }
+    });
+    canvas.addEventListener("mouseleave", () => { probe = null; document.getElementById("probeReadout").textContent = "Di chuột để đo trường"; });
+
+    selectPreset("wire");
+    renderFormulaLibrary();
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
